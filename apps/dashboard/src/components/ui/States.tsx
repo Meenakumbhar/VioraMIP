@@ -22,6 +22,25 @@ export function ErrorState({ error, retry }: { error: unknown; retry?: () => voi
   );
 }
 
+/** Route error boundary. A failed chunk load usually means a new deploy went out, so offer a reload. */
+export function AppError({ error, reset }: { error: unknown; reset: () => void }) {
+  const stale = error instanceof Error && /dynamically imported module|Importing a module script failed|Failed to fetch/i.test(error.message);
+  return (
+    <div role="alert" className="mx-auto max-w-lg p-10 text-center">
+      <h1 className="text-2xl font-bold text-navy">{stale ? "A New Version Is Available" : "Something Went Wrong"}</h1>
+      <p className="mt-2 text-small text-muted">{stale ? "Reload to get the latest dashboard." : "This screen hit an error. Your work on other screens is safe."}</p>
+      <div className="mt-5 flex justify-center gap-4 text-small font-semibold">
+        <button type="button" onClick={() => (stale ? location.reload() : reset())} className="text-blue underline underline-offset-4">
+          {stale ? "Reload" : "Try again"}
+        </button>
+        <a href="/" className="text-blue underline underline-offset-4">
+          Back to overview
+        </a>
+      </div>
+    </div>
+  );
+}
+
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="p-10 text-center">

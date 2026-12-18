@@ -29,6 +29,8 @@ Optional, to mirror production host routing: `caddy run --config infra/Caddyfile
 
 ```sh
 pnpm run ci    # lint → typecheck → test → build → check:isolation
+pnpm lhci       # Lighthouse budgets on key public pages (after a build)
+pnpm test:a11y  # axe WCAG 2.2 AA scan of every public page and dashboard screen (after a build; uses installed Chrome)
 ```
 
 CI also runs Lighthouse with the budgets in `lighthouserc.json`.

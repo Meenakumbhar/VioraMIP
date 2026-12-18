@@ -1,4 +1,4 @@
-import type { Organisation } from "@viora/contracts";
+import { SERVICE_LABEL, type Organisation } from "@viora/contracts";
 import { Avatar, Panel } from "./ui/Panel.tsx";
 
 export const ENGAGEMENT: Record<string, string> = { project: "Project-based", monthly: "Monthly design support", overflow_urgent: "Overflow & urgent", dedicated_white_label: "Dedicated / white-label" };
@@ -18,6 +18,7 @@ export const ORG_TYPE: Record<string, string> = {
 export function AgreementPanel({ org }: { org: Organisation }) {
   const a = org.agreement;
   const rows: [string, string | undefined][] = [
+    ["Main service", SERVICE_LABEL[org.mainService]],
     ["Engagement model", ENGAGEMENT[a.engagementModel]],
     ["Revision rounds per job", String(a.revisionsAllowedDefault)],
     ["Standard turnaround", a.standardTurnaround],

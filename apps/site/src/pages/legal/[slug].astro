@@ -22,7 +22,7 @@ const title = PAGES[Astro.params.slug as keyof typeof PAGES];
     <div class="container-narrow">
       <Heading as="h1" text={title} />
       <div class="mt-8 rounded-md border border-warning/40 bg-warning-50 p-5 text-small text-charcoal">
-        This page is being finalised and will be published shortly. Questions in the meantime: <a href={`mailto:${EMAIL}`} class="font-semibold text-link underline">{EMAIL}</a>.
+        This page is being finalised and will be published shortly. Questions in the meantime: <a href={`mailto:${EMAIL}`} class="font-semibold text-navy underline">{EMAIL}</a>.
       </div>
       {
         Astro.params.slug === "cookies" && (

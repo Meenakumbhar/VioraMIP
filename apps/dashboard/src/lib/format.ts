@@ -23,7 +23,7 @@ export function fmtSize(bytes: number) {
   return `${n < 10 && i ? n.toFixed(1) : Math.round(n)} ${units[i]}`;
 }
 
-export const isOverdue = (dueAt: string, status: string) => Date.parse(dueAt) < Date.now() && ["submitted", "scoping", "in_design", "proof_ready", "changes_requested", "approved"].includes(status);
+export const isOverdue = (dueAt: string, status: string) => Date.parse(dueAt) < Date.now() && ["submitted", "scoping", "in_design", "proof_ready", "changes_requested", "approved", "printing"].includes(status);
 
 export function greeting() {
   const h = new Date().getHours();

@@ -14,6 +14,7 @@ export interface DbOrg {
   id: string;
   name: string;
   type: OrganisationType;
+  mainService: ServiceCategory;
   country: string;
   agreement: Agreement;
   createdAt: string;
@@ -46,18 +47,7 @@ export interface Db {
   seq: number;
 }
 
-const KEY = "viora.demo.db.v1";
-
-export const CATALOG: { category: ServiceCategory; name: string; services: string[] }[] = [
-  { category: "publication_design", name: "Newspaper, editorial & publication design", services: ["Newspaper pagination", "Editorial pages & supplements", "Magazine layout", "Newsletters & digital editions", "Books & directories", "Annual reports & catalogues"] },
-  { category: "creative_design", name: "Creative design services", services: ["Ad creative", "Social media creative", "Presentation design", "Illustration", "eBooks & reports", "Packaging & merchandise"] },
-  { category: "print_marketing", name: "Print, marketing & production design", services: ["Flyers, posters & banners", "Business stationery", "Direct mail & collateral", "Pre-press & print-ready artwork", "Print advertisements", "Catalogues & guides"] },
-  { category: "digital_design", name: "Digital design solutions", services: ["Web banners & digital ads", "Website graphics", "Email campaign design", "Infographics", "Digital publications", "Platform-specific assets"] },
-  { category: "branding_corporate", name: "Branding & corporate communications", services: ["Brand applications", "Company profiles & presentations", "Pitch decks & templates", "Corporate reports", "Campaign visual systems"] },
-  { category: "specialist_stationery", name: "Specialist & personal stationery", services: ["Order of Service booklets", "Memorial booklets", "Memorial boards & portraits", "Cards & bookmarks", "Wedding stationery", "Photo retouching"] },
-  { category: "white_label", name: "White-label design & outsourcing", services: ["White-label production", "Outsourced editorial design", "Bulk & recurring production", "Overflow capacity"] },
-];
-export const serviceName = (id: string) => id.split(":")[1] ?? id;
+const KEY = "viora.demo.db.v2"; // bump when the shape changes, so old demo data re-seeds
 
 export const id = (prefix: string) => `${prefix}_${Math.random().toString(36).slice(2, 10)}`;
 export const summary = (u: DbUser) => ({ id: u.id, name: u.name, role: u.role });
@@ -95,6 +85,7 @@ function seed(): Db {
       id: "org_northshire",
       name: "Northshire Press",
       type: "newspaper_publisher",
+      mainService: "publication_design",
       country: "GB",
       agreement: { engagementModel: "monthly", revisionsAllowedDefault: 2, standardTurnaround: "48 hours", whiteLabelNotes: "No Viora branding. Files named to Northshire's convention.", fileSpecs: "PDF/X-1a, 289×380 mm tabloid, 5-column grid, house style v3." },
       createdAt: at(-24 * 200),
@@ -103,6 +94,7 @@ function seed(): Db {
       id: "org_meridian",
       name: "Meridian Funeral Care",
       type: "funeral_memorial",
+      mainService: "specialist_stationery",
       country: "IE",
       agreement: { engagementModel: "overflow_urgent", revisionsAllowedDefault: 2, standardTurnaround: "Next business day", whiteLabelNotes: "Delivered under Meridian's brand to families.", fileSpecs: "Print-ready PDF with 3 mm bleed; A5 booklets." },
       createdAt: at(-24 * 90),
@@ -142,7 +134,7 @@ function seed(): Db {
     job({ org: "org_meridian", number: "JOB-0145", title: "Order of Service — template set", status: "submitted", priority: "urgent", service: cat("specialist_stationery", "Order of Service booklets"), dueAt: at(40) }),
     job({ org: "org_meridian", number: "JOB-0141", title: "Memorial booklet — R. Hughes", status: "proof_ready", service: cat("specialist_stationery", "Memorial booklets"), dueAt: at(18), assignee: S("usr_sneha"), scope: { summary: "8pp A5 memorial booklet with photo retouching.", acceptedAt: at(-30) } }),
     job({ org: "org_meridian", number: "JOB-0138", title: "Thank-you cards — spring range", status: "in_design", service: cat("specialist_stationery", "Cards & bookmarks"), dueAt: at(-6), assignee: S("usr_rahul"), scope: { summary: "4 card designs, front and back.", acceptedAt: at(-80) } }),
-    job({ org: "org_meridian", number: "JOB-0135", title: "Memorial photo board", status: "delivered", service: cat("specialist_stationery", "Memorial boards & portraits"), dueAt: at(-48), assignee: S("usr_sneha") }),
+    job({ org: "org_meridian", number: "JOB-0135", title: "Memorial photo board", status: "printing", service: cat("specialist_stationery", "Memorial boards & portraits"), dueAt: at(-48), assignee: S("usr_sneha") }),
     job({ org: "org_meridian", number: "JOB-0129", title: "Website banner set", status: "cancelled", service: cat("digital_design", "Web banners & digital ads"), dueAt: at(-24 * 5) }),
     job({ org: "org_meridian", number: "JOB-0143", title: "Bookmark & attendance card set", status: "scoping", service: cat("specialist_stationery", "Cards & bookmarks"), dueAt: at(24 * 5), assignee: S("usr_sneha") }),
   ];

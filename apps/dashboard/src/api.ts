@@ -9,7 +9,6 @@ import { http, setCsrfToken, uploadFile } from "./lib/http.ts";
 type Page<T> = { items: T[]; nextCursor: string | null };
 export type ClientOverview = { counts: { awaitingReview: number; inProgress: number; deliveredThisMonth: number }; actionNeeded: { job: JobSummary; label: string }[]; recentJobs: JobSummary[]; activity: ActivityEvent[] };
 export type StaffOverview = { counts: { newRequests: number; dueIn48h: number; awaitingClient: number; overdue: number }; myQueue: JobSummary[]; changesRequested: JobSummary[]; activity: ActivityEvent[] };
-export type Catalog = { categories: { category: ServiceCategory; name: string; services: { id: string; name: string }[] }[] };
 export type FileWithJob = FileRef & { job: JobSummary };
 
 // ---------------------------------------------------------------- session
@@ -50,7 +49,6 @@ export async function resetDemo(qc: QueryClient) {
 
 // ---------------------------------------------------------------- reads
 export const useOverview = <T extends ClientOverview | StaffOverview>() => useQuery({ queryKey: ["overview"], queryFn: () => http<T>("GET", "/overview") });
-export const useCatalog = () => useQuery({ queryKey: ["catalog"], queryFn: () => http<Catalog>("GET", "/catalog/services"), staleTime: Infinity });
 export const useJobs = (f: { status?: JobStatus[]; q?: string; assignee?: "me" } = {}) => {
   const qs = new URLSearchParams({ ...(f.status?.length ? { status: f.status.join(",") } : {}), ...(f.q ? { q: f.q } : {}), ...(f.assignee ? { assignee: f.assignee } : {}) });
   return useQuery({ queryKey: ["jobs", f], queryFn: () => http<Page<JobSummary>>("GET", `/jobs?${qs}`) });
@@ -72,7 +70,7 @@ export const useTeam = () => useQuery({ queryKey: ["team"], queryFn: () => http<
 // ---------------------------------------------------------------- writes (each refreshes everything it could affect)
 function useAct<V, R>(fn: (v: V) => Promise<R>) {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: fn, onSuccess: () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "session" && q.queryKey[0] !== "catalog" }) });
+  return useMutation({ mutationFn: fn, onSuccess: () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "session" }) });
 }
 export const useCreateJob = () => useAct((v: NewJobRequest) => http<Job>("POST", "/jobs", v));
 export const usePatchJob = (id: string) => useAct((v: JobPatch) => http<Job>("PATCH", `/jobs/${id}`, v));
@@ -90,7 +88,7 @@ export const useResolveComment = () => useAct((v: { id: string; resolved: boolea
 export const useDecision = (proofId: string) => useAct((v: { decision: "approve" | "request_changes"; note?: string }) => http("POST", `/proofs/${proofId}/decision`, v));
 export const usePostMessage = (jobId: string) => useAct((body: string) => http<Message>("POST", `/jobs/${jobId}/messages`, { body }));
 export const useMarkRead = () => useAct((v: { ids: string[] } | { all: true }) => http("POST", "/notifications/read", v));
-export const usePatchOrg = (id: string) => useAct((agreement: Partial<Agreement>) => http<Organisation>("PATCH", `/organisations/${id}`, { agreement }));
+export const usePatchOrg = (id: string) => useAct((v: { agreement?: Partial<Agreement>; mainService?: ServiceCategory }) => http<Organisation>("PATCH", `/organisations/${id}`, v));
 export const useInviteContact = (orgId: string) => useAct((v: { name: string; email: string }) => http("POST", `/organisations/${orgId}/invites`, v));
 export const useInviteTeam = () => useAct((v: { name: string; email: string; role: "staff" | "admin" }) => http("POST", "/team/invites", v));
 export function usePatchMe() {

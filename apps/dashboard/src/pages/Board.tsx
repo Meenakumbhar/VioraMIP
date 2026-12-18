@@ -7,9 +7,9 @@ import { ErrorState, FormError, Loading, PageHeader } from "../components/ui/Sta
 import { STATUS_LABEL } from "../components/ui/StatusBadge.tsx";
 import { fmtDate, isOverdue } from "../lib/format.ts";
 
-const COLUMNS: JobStatus[] = ["submitted", "scoping", "in_design", "proof_ready", "changes_requested", "approved"];
+const COLUMNS: JobStatus[] = ["submitted", "scoping", "in_design", "proof_ready", "changes_requested", "approved", "printing"];
 /** Moves the studio can make directly; the rest happen through actions (send scope, upload proof, client decision). */
-const MOVES: Partial<Record<JobStatus, JobStatus[]>> = { submitted: ["scoping"], changes_requested: ["in_design"] };
+const MOVES: Partial<Record<JobStatus, JobStatus[]>> = { submitted: ["scoping"], changes_requested: ["in_design"], approved: ["printing", "delivered"], printing: ["delivered"] };
 
 /** D7 Board: drag a card between columns, or use its "Move to" menu (keyboard alternative). */
 export default function Board() {

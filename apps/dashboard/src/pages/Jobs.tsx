@@ -10,7 +10,7 @@ const route = getRouteApi("/authed/shell/jobs");
 const FILTERS: { label: string; status?: JobStatus[] }[] = [
   { label: "All" },
   { label: "Needs review", status: ["proof_ready"] },
-  { label: "In progress", status: ["submitted", "scoping", "in_design", "changes_requested", "approved"] },
+  { label: "In progress", status: ["submitted", "scoping", "in_design", "changes_requested", "approved", "printing"] },
   { label: "Delivered", status: ["delivered", "closed"] },
   { label: "On hold / cancelled", status: ["on_hold", "cancelled"] },
 ];

@@ -1,5 +1,5 @@
 import { getRouteApi, Link } from "@tanstack/react-router";
-import type { Agreement, EngagementModel } from "@viora/contracts";
+import { SERVICE_LABEL, type Agreement, type EngagementModel, type ServiceCategory } from "@viora/contracts";
 import { useState, type FormEvent } from "react";
 import { useInviteContact, useJobs, useMe, useOrganisation, usePatchOrg } from "../api.ts";
 import { AgreementPanel, ContactsList, ENGAGEMENT, ORG_TYPE } from "../components/OrgDetails.tsx";
@@ -35,7 +35,7 @@ export default function ClientDetail() {
       fileSpecs: String(fd.get("fileSpecs")),
       whiteLabelNotes: String(fd.get("whiteLabelNotes")),
     };
-    await patch.mutateAsync(a);
+    await patch.mutateAsync({ agreement: a, mainService: fd.get("mainService") as ServiceCategory });
     setEditing(false);
   }
   async function sendInvite(e: FormEvent<HTMLFormElement>) {
@@ -53,6 +53,7 @@ export default function ClientDetail() {
         {editing ? (
           <Panel title="Edit agreement">
             <form onSubmit={saveAgreement} className="grid gap-4">
+              <SelectField label="Main service" name="mainService" defaultValue={o.mainService} hint="Every new request from this client uses it." options={Object.entries(SERVICE_LABEL).map(([value, label]) => ({ value, label }))} />
               <SelectField label="Engagement model" name="engagementModel" defaultValue={o.agreement.engagementModel} options={Object.entries(ENGAGEMENT).map(([value, label]) => ({ value, label }))} />
               <div className="grid grid-cols-2 gap-4">
                 <TextField label="Revision rounds per job" name="revisions" type="number" min={0} max={20} defaultValue={o.agreement.revisionsAllowedDefault} />

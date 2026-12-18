@@ -2,8 +2,8 @@
  * Mock API (DEMO). Implements the dashboard endpoints of docs/blueprint/07 §4 in the browser,
  * including the rules the real backend must enforce: org scoping, status transitions, revision limits.
  */
-import { JobPatch, NewJobRequest, ProofComment as ProofCommentSchema, type ActivityEvent, type Job, type JobStatus, type Me, type Proof, type ServiceCategory } from "@viora/contracts";
-import { CATALOG, id, loadDb, resetDb, saveDb, serviceName, summary, type Db, type DbJob, type DbUser } from "./db.ts";
+import { Agreement, canClientDownload, JobPatch, NewJobRequest, ProofComment as ProofCommentSchema, SERVICE_LABEL, type ActivityEvent, type Job, type JobStatus, type Me, type Proof } from "@viora/contracts";
+import { id, loadDb, resetDb, saveDb, summary, type Db, type DbJob, type DbUser } from "./db.ts";
 import { pagePreview } from "./pages.ts";
 
 export class HttpError extends Error {
@@ -19,7 +19,7 @@ export class HttpError extends Error {
 
 const SESSION_KEY = "viora.demo.session"; // per tab, so a client and a staff tab can sit side by side
 const now = () => new Date().toISOString();
-const ACTIVE: JobStatus[] = ["submitted", "scoping", "in_design", "proof_ready", "changes_requested", "approved"];
+const ACTIVE: JobStatus[] = ["submitted", "scoping", "in_design", "proof_ready", "changes_requested", "approved", "printing"];
 
 // ---------------------------------------------------------------- helpers
 function me(db: Db): DbUser {
@@ -57,7 +57,8 @@ function nextAction(db: Db, j: DbJob): Job["nextAction"] {
     case "in_design": return { actor: "staff", label: "Upload the first proof" };
     case "proof_ready": return { actor: "client", label: `Review proof v${latest?.version ?? 1}` };
     case "changes_requested": return { actor: "staff", label: "Upload a revised proof" };
-    case "approved": return { actor: "staff", label: "Deliver the final files" };
+    case "approved": return { actor: "staff", label: "Upload final files, then mark printing or delivered" };
+    case "printing": return { actor: "staff", label: "Mark delivered when printing is complete" };
     case "delivered": return { actor: "client", label: "Download your final files" };
     default: return null;
   }
@@ -110,13 +111,14 @@ function assertPatchTransition(u: DbUser, j: DbJob, to: JobStatus, db: Db) {
     (ACTIVE.includes(from) && to === "on_hold") ||
     (from === "on_hold" && ACTIVE.includes(to)) ||
     (from === "changes_requested" && to === "in_design") ||
-    (from === "approved" && to === "delivered") ||
+    (from === "approved" && (to === "printing" || to === "delivered")) ||
+    (from === "printing" && to === "delivered") ||
     (from === "delivered" && to === "closed") ||
     (u.role === "admin" && to === "cancelled" && ![
       "delivered", "closed", "cancelled"].includes(from));
   if (!ok) throw new HttpError(409, "invalid_transition", `A job can't move from ${from.replace("_", " ")} to ${to.replace("_", " ")}.`);
-  if (to === "delivered" && !db.files.some((f) => f.jobId === j.id && f.kind === "deliverable")) {
-    throw new HttpError(409, "no_deliverables", "Upload the final files before marking the job delivered.");
+  if ((to === "delivered" || to === "printing") && !db.files.some((f) => f.jobId === j.id && f.kind === "deliverable")) {
+    throw new HttpError(409, "no_deliverables", `Upload the final files before marking the job ${to}.`);
   }
 }
 
@@ -158,7 +160,7 @@ on("GET", "/overview", ({ db }) => {
     return {
       counts: {
         awaitingReview: jobs.filter((j) => j.status === "proof_ready" || (j.status === "scoping" && j.scope)).length,
-        inProgress: jobs.filter((j) => ["submitted", "scoping", "in_design", "changes_requested", "approved"].includes(j.status)).length,
+        inProgress: jobs.filter((j) => ["submitted", "scoping", "in_design", "changes_requested", "approved", "printing"].includes(j.status)).length,
         deliveredThisMonth: jobs.filter((j) => j.status === "delivered" && j.updatedAt.startsWith(month)).length,
       },
       actionNeeded: jobs.filter((j) => nextAction(db, j)?.actor === "client" && j.status !== "delivered").map((j) => ({ job: toSummary(j), label: nextAction(db, j)!.label })),
@@ -179,8 +181,7 @@ on("GET", "/overview", ({ db }) => {
   };
 });
 
-// catalogue + jobs
-on("GET", "/catalog/services", () => ({ categories: CATALOG.map((c) => ({ category: c.category, name: c.name, services: c.services.map((s) => ({ id: `${c.category}:${s}`, name: s })) })) }));
+// jobs
 
 on("GET", "/jobs", ({ db, query }) => {
   const u = me(db);
@@ -210,7 +211,7 @@ on("POST", "/jobs", ({ db, body }) => {
     status: "submitted",
     version: 1,
     organisation: { id: org.id, name: org.name },
-    service: { category: data.serviceCategory as ServiceCategory, name: serviceName(data.serviceId) },
+    service: { category: org.mainService, name: SERVICE_LABEL[org.mainService] }, // the client's main service
     brief: data.brief,
     priority: data.priority,
     dueAt: data.dueAt,
@@ -249,14 +250,19 @@ on("PATCH", "/jobs/:id", ({ db, params, body }) => {
     log(db, u, j, "assigned", `assigned the job to ${a.name}`);
   }
   if (p.dueAt) j.dueAt = p.dueAt;
+  if (p.serviceCategory && p.serviceCategory !== j.service.category) {
+    j.service = { category: p.serviceCategory, name: SERVICE_LABEL[p.serviceCategory] };
+    log(db, u, j, "status_changed", `changed the service to ${SERVICE_LABEL[p.serviceCategory]}`);
+  }
   // Resuming a held job returns it to the stage where it was paused.
   if (p.status && j.status === "on_hold" && ACTIVE.includes(p.status)) p.status = j.heldFrom ?? p.status;
   if (p.status && p.status !== j.status) {
     assertPatchTransition(u, j, p.status, db);
     if (p.status === "on_hold") j.heldFrom = j.status;
     setStatus(j, p.status);
-    const titles: Partial<Record<JobStatus, string>> = { delivered: "Final files delivered", on_hold: "Job put on hold", cancelled: "Job cancelled" };
-    log(db, u, j, p.status === "delivered" ? "file_delivered" : "status_changed", p.status === "delivered" ? "delivered the final files" : `moved the job to ${p.status.replace("_", " ")}`, titles[p.status]);
+    const titles: Partial<Record<JobStatus, string>> = { delivered: "Final files delivered", printing: "Sent to print — final files ready to download", on_hold: "Job put on hold", cancelled: "Job cancelled" };
+    const text = p.status === "delivered" ? "delivered the final files" : p.status === "printing" ? "marked the job as printing" : `moved the job to ${p.status.replace("_", " ")}`;
+    log(db, u, j, p.status === "delivered" || p.status === "printing" ? "file_delivered" : "status_changed", text, titles[p.status]);
   }
   return toJob(db, j);
 });
@@ -309,7 +315,7 @@ on("POST", "/uploads/:id/complete", ({ db, params }) => {
   if (up?.purpose === "deliverable") {
     staffOnly(u);
     const j = getJob(db, u, up.jobId!);
-    if (!["approved", "delivered"].includes(j.status)) throw new HttpError(409, "invalid_transition", "Final files can be added once a proof is approved.");
+    if (!["approved", "printing", "delivered"].includes(j.status)) throw new HttpError(409, "invalid_transition", "Final files can be added once a proof is approved.");
   }
   if (up?.jobId) getJob(db, u, up.jobId);
   const { jobId: _j, ...f } = completeUpload(db, u, params.id!);
@@ -327,7 +333,7 @@ on("GET", "/files", ({ db }) => {
     .filter((f) => f.kind === "deliverable")
     .flatMap(({ jobId, ...f }) => {
       const j = jobs.find((x) => x.id === jobId);
-      return j ? [{ ...f, job: toSummary(j) }] : [];
+      return j && (isStaff(u) || canClientDownload(j.status)) ? [{ ...f, job: toSummary(j) }] : [];
     })
     .sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt));
   return { items, nextCursor: null };
@@ -335,7 +341,10 @@ on("GET", "/files", ({ db }) => {
 on("GET", "/files/:id/download", ({ db, params }) => {
   const u = me(db);
   const f = db.files.find((x) => x.id === params.id);
-  if (!f || (f.jobId && !visibleJobs(db, u).some((j) => j.id === f.jobId))) throw new HttpError(404, "not_found", "File not found.");
+  const j = f?.jobId ? visibleJobs(db, u).find((x) => x.id === f.jobId) : undefined;
+  if (!f || (f.jobId && !j)) throw new HttpError(404, "not_found", "File not found.");
+  // Clients can download only once Viora marks the job printing or delivered.
+  if (!isStaff(u) && !(j && canClientDownload(j.status))) throw new HttpError(403, "download_locked", "Downloads open once your job is marked printing or delivered.");
   return { name: f.name };
 });
 
@@ -465,7 +474,12 @@ on("PATCH", "/organisations/:id", ({ db, params, body }) => {
   adminOnly(me(db));
   const o = db.orgs.find((x) => x.id === params.id);
   if (!o) throw new HttpError(404, "not_found", "Client not found.");
-  if (body.agreement) o.agreement = { ...o.agreement, ...body.agreement };
+  if (body.agreement) {
+    const a = Agreement.partial().safeParse(body.agreement);
+    if (!a.success) throw new HttpError(422, "validation_failed", "Check the agreement fields.");
+    o.agreement = { ...o.agreement, ...a.data };
+  }
+  if (body.mainService && body.mainService in SERVICE_LABEL) o.mainService = body.mainService;
   return toOrg(db, o);
 });
 on("POST", "/organisations/:id/invites", ({ db, params, body }) => {

@@ -24,4 +24,13 @@ const start = () => {
   document.documentElement.classList.add("js-reveal");
 };
 
-("requestIdleCallback" in window ? requestIdleCallback : (cb: () => void) => setTimeout(cb, 200))(start);
+/** Pause the marquee while it's off-screen (the budget allows one continuous animation, only when visible). */
+const marquee = () => {
+  const io = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle("is-offscreen", !e.isIntersecting)));
+  document.querySelectorAll("[data-marquee]").forEach((el) => io.observe(el));
+};
+
+("requestIdleCallback" in window ? requestIdleCallback : (cb: () => void) => setTimeout(cb, 200))(() => {
+  start();
+  if ("IntersectionObserver" in window) marquee();
+});

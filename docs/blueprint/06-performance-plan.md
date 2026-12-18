@@ -34,6 +34,14 @@ Superside's patterns were taken from its CSS keyframes, transitions and markup (
 
 ---
 
+**Update (after build review): the client asked for more visible, Superside-style motion.** Changes, still using transform and opacity only, with Lighthouse re-run and passing:
+- **Row 2:** the hero now has a CSS-only entrance. The headline and the visual rise 28 px **without fading**, so the LCP element paints in the first frame. The label, lead text and buttons fade and rise in sequence (60–380 ms delays), and the accent bar draws in.
+- **Row 4:** the industries marquee is built: desktop only, pausing on hover and when off-screen, static under reduced motion.
+- **Row 5:** reveals are stronger (32 px, 650 ms), and the items in each block come in one after another (90 ms apart).
+- **Row 12:** the timeline rule now draws in.
+
+The duration limit for reveals is raised from 400 ms to 650 ms (`--duration-reveal`). Reduced motion still turns all of this off.
+
 ## 2. Animation budget
 
 | Rule | Limit |

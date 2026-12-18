@@ -1,6 +1,10 @@
 import { z } from "zod";
 import { EngagementModel, JobStatus, OrganisationType, Role, ServiceCategory } from "./enums.ts";
 
+/** Client downloads unlock only at these stages (decided 2026-12-19). */
+export const DOWNLOADABLE_STATUSES = ["printing", "delivered", "closed"] as const satisfies readonly JobStatus[];
+export const canClientDownload = (status: JobStatus) => (DOWNLOADABLE_STATUSES as readonly string[]).includes(status);
+
 /** Dashboard API shapes. Spec: docs/blueprint/07-api-contracts-draft.md §2, §4. Mock API and future backend both implement these. */
 
 export const UserSummary = z.object({ id: z.string(), name: z.string(), role: Role });
@@ -56,12 +60,13 @@ export const Job = z.object({
   nextAction: z.object({ actor: z.enum(["client", "staff"]), label: z.string() }).nullable(),
 });
 export type Job = z.infer<typeof Job>;
-export type JobSummary = Pick<Job, "id" | "number" | "title" | "status" | "dueAt" | "timeZone" | "updatedAt" | "organisation" | "service" | "assignee" | "priority">;
+/** List rows (GET /jobs, overview, file → job links). */
+export const JobSummary = Job.pick({ id: true, number: true, title: true, status: true, dueAt: true, timeZone: true, updatedAt: true, organisation: true, service: true, assignee: true, priority: true });
+export type JobSummary = z.infer<typeof JobSummary>;
 
+/** Clients don't choose a service: the job uses their organisation's main service (staff can change it). */
 export const NewJobRequest = z.object({
   title: z.string().trim().min(3, "Give the request a title").max(160),
-  serviceCategory: ServiceCategory,
-  serviceId: z.string().min(1, "Choose a service"),
   brief: z.object({
     description: z.string().trim().min(20, "Describe the work (at least 20 characters)").max(5000),
     format: z.string().max(200).optional(),
@@ -78,6 +83,7 @@ export type NewJobRequest = z.infer<typeof NewJobRequest>;
 
 export const JobPatch = z.object({
   status: JobStatus.optional(),
+  serviceCategory: ServiceCategory.optional(),
   assigneeId: z.string().optional(),
   dueAt: z.iso.datetime().optional(),
   scope: z.object({ summary: z.string().trim().min(10), quoteRef: z.string().optional() }).optional(),
@@ -143,6 +149,8 @@ export const Organisation = z.object({
   id: z.string(),
   name: z.string(),
   type: OrganisationType,
+  /** Captured when the client is set up; every new request uses it. */
+  mainService: ServiceCategory,
   country: z.string(),
   contacts: z.array(UserSummary.extend({ email: z.email() })),
   agreement: Agreement,

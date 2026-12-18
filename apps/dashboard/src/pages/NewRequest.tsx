@@ -1,7 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
-import { NewJobRequest, type ServiceCategory } from "@viora/contracts";
+import { NewJobRequest, SERVICE_LABEL } from "@viora/contracts";
 import { useEffect, useState } from "react";
-import { useCatalog, useCreateJob } from "../api.ts";
+import { useCreateJob, useOrganisation } from "../api.ts";
 import { uploadFile } from "../lib/http.ts";
 import { fmtDate, fmtSize } from "../lib/format.ts";
 import { Button } from "../components/ui/Button.tsx";
@@ -9,16 +9,16 @@ import { SelectField, TextArea, TextField } from "../components/ui/Field.tsx";
 import { Panel } from "../components/ui/Panel.tsx";
 import { ErrorState, FormError, Loading, PageHeader } from "../components/ui/States.tsx";
 
-const STEPS = ["Service", "Brief & specs", "Files", "Review & submit"];
-const DRAFT_KEY = "viora.draft.request";
-type Draft = { category: string; serviceId: string; title: string; description: string; format: string; quantity: string; brandGuidelines: string; cloudFolderUrl: string; priority: "standard" | "urgent"; due: string };
-const EMPTY: Draft = { category: "", serviceId: "", title: "", description: "", format: "", quantity: "", brandGuidelines: "", cloudFolderUrl: "", priority: "standard", due: "" };
+const STEPS = ["Brief & specs", "Files", "Review & submit"];
+const DRAFT_KEY = "viora.draft.request.v2";
+type Draft = { title: string; description: string; format: string; quantity: string; brandGuidelines: string; cloudFolderUrl: string; priority: "standard" | "urgent"; due: string };
+const EMPTY: Draft = { title: "", description: "", format: "", quantity: "", brandGuidelines: "", cloudFolderUrl: "", priority: "standard", due: "" };
 // ponytail: deadline is entered in the browser's own time zone; add a zone picker if clients book for other zones.
 const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-/** D3 New request — 4 steps, draft autosaved locally, validated with the shared NewJobRequest schema. */
+/** D3 New request — 3 steps (the service is the organisation's main service, set at onboarding), draft autosaved locally, validated with the shared NewJobRequest schema. */
 export default function NewRequest() {
-  const catalog = useCatalog();
+  const org = useOrganisation();
   const create = useCreateJob();
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
@@ -33,8 +33,6 @@ export default function NewRequest() {
 
   const payload = () => ({
     title: d.title,
-    serviceCategory: d.category,
-    serviceId: d.serviceId,
     brief: {
       description: d.description,
       ...(d.format ? { format: d.format } : {}),
@@ -46,7 +44,7 @@ export default function NewRequest() {
     dueAt: d.due ? new Date(d.due).toISOString() : "",
     timeZone: TZ,
   });
-  const STEP_FIELDS = [["serviceCategory", "serviceId"], ["title", "brief.description", "brief.format", "brief.quantity", "brief.brandGuidelines", "dueAt"], ["brief.cloudFolderUrl"], []];
+  const STEP_FIELDS = [["title", "brief.description", "brief.format", "brief.quantity", "brief.brandGuidelines", "dueAt"], ["brief.cloudFolderUrl"], []];
 
   /** Validate the whole request, but only show (and block on) errors belonging to steps up to `upTo`. */
   function check(upTo: number) {
@@ -61,7 +59,7 @@ export default function NewRequest() {
   }
 
   async function submit() {
-    if (!check(3)) return;
+    if (!check(2)) return;
     setBusy(true);
     setUploadError(null);
     try {
@@ -77,15 +75,17 @@ export default function NewRequest() {
     }
   }
 
-  if (catalog.isPending) return <Loading />;
-  if (catalog.isError) return <ErrorState error={catalog.error} retry={catalog.refetch} />;
-  const cats = catalog.data.categories;
-  const cat = cats.find((c) => c.category === d.category);
+  if (org.isPending) return <Loading />;
+  if (org.isError) return <ErrorState error={org.error} retry={org.refetch} />;
+  const service = SERVICE_LABEL[org.data.mainService];
 
   return (
     <>
       <PageHeader crumb="Jobs / New request" title="New Request" action={<span className="text-small text-muted">Draft saved on this device</span>} />
-      <ol className="mb-6 grid grid-cols-4 gap-2">
+      <p className="mb-5 text-small text-muted">
+        Service: <b className="font-semibold text-navy">{service}</b> — your organisation's main service. The team can adjust it if this request needs something different.
+      </p>
+      <ol className="mb-6 grid grid-cols-3 gap-2">
         {STEPS.map((s, i) => (
           <li key={s} aria-current={i === step ? "step" : undefined} className={`border-t-4 pt-2 text-xs font-semibold ${i < step ? "border-success text-success" : i === step ? "border-blue text-navy" : "border-rule text-muted"}`}>
             <span className="block tracking-wider uppercase">Step {i + 1}</span>
@@ -97,32 +97,6 @@ export default function NewRequest() {
       <Panel>
         <div className="grid gap-5">
           {step === 0 && (
-            <fieldset>
-              <legend className="mb-3 font-semibold text-navy">Which service do you need? *</legend>
-              <div className="grid gap-2.5 md:grid-cols-2">
-                {cats.map((c) => (
-                  <label key={c.category} className="flex cursor-pointer items-start gap-3 rounded-md border border-rule p-4 text-small hover:border-input-border has-checked:border-2 has-checked:border-blue has-checked:bg-blue-50">
-                    <input type="radio" name="category" className="mt-0.5 accent-blue" checked={d.category === c.category} onChange={() => setD((x) => ({ ...x, category: c.category as ServiceCategory, serviceId: "" }))} />
-                    <span className="font-semibold text-navy">{c.name}</span>
-                  </label>
-                ))}
-              </div>
-              {errors.serviceCategory && <p className="mt-2 text-small font-semibold text-danger">Choose a service category</p>}
-              {cat && (
-                <SelectField
-                  className="mt-5 max-w-md"
-                  label="Service"
-                  required
-                  value={d.serviceId}
-                  onChange={(e) => set("serviceId", e.target.value)}
-                  error={errors.serviceId}
-                  options={[{ value: "", label: "Select…" }, ...cat.services.map((s) => ({ value: s.id, label: s.name }))]}
-                />
-              )}
-            </fieldset>
-          )}
-
-          {step === 1 && (
             <div className="grid gap-5 md:grid-cols-2">
               <TextField className="md:col-span-2" label="Request title" required value={d.title} onChange={(e) => set("title", e.target.value)} error={errors.title} placeholder="e.g. Weekly community paper — issue 4" />
               <TextArea className="md:col-span-2" label="Brief" required value={d.description} onChange={(e) => set("description", e.target.value)} error={errors["brief.description"]} placeholder="What you need, house style, content sources, anything we should know…" />
@@ -134,7 +108,7 @@ export default function NewRequest() {
             </div>
           )}
 
-          {step === 2 && (
+          {step === 1 && (
             <div className="grid gap-5">
               <label className="grid cursor-pointer place-items-center rounded-md border-2 border-dashed border-input-border bg-offwhite p-10 text-center text-small text-muted hover:border-blue">
                 <span className="font-semibold text-navy">Choose files to upload</span>
@@ -160,15 +134,14 @@ export default function NewRequest() {
             </div>
           )}
 
-          {step === 3 && (
+          {step === 2 && (
             <dl className="grid gap-x-8 gap-y-4 text-small md:grid-cols-2">
               {[
-                ["Service", `${cat?.name ?? "—"} · ${d.serviceId.split(":")[1] ?? "—"}`, 0],
-                ["Title", d.title || "—", 1],
-                ["Deadline", d.due ? `${fmtDate(new Date(d.due).toISOString(), TZ)} (${TZ})` : "—", 1],
-                ["Priority", d.priority === "urgent" ? "Urgent" : "Standard", 1],
-                ["Format / quantity", [d.format, d.quantity].filter(Boolean).join(" · ") || "—", 1],
-                ["Files", files.length ? `${files.length} file(s)` : d.cloudFolderUrl || "None", 2],
+                ["Title", d.title || "—", 0],
+                ["Deadline", d.due ? `${fmtDate(new Date(d.due).toISOString(), TZ)} (${TZ})` : "—", 0],
+                ["Priority", d.priority === "urgent" ? "Urgent" : "Standard", 0],
+                ["Format / quantity", [d.format, d.quantity].filter(Boolean).join(" · ") || "—", 0],
+                ["Files", files.length ? `${files.length} file(s)` : d.cloudFolderUrl || "None", 1],
               ].map(([k, v, s]) => (
                 <div key={k as string} className="border-b border-rule pb-3">
                   <dt className="flex justify-between text-xs font-semibold tracking-wider text-muted uppercase">
@@ -192,7 +165,7 @@ export default function NewRequest() {
             <Button variant="secondary" onClick={() => setStep((s) => s - 1)} disabled={step === 0}>
               Back
             </Button>
-            {step < 3 ? (
+            {step < 2 ? (
               <Button onClick={() => check(step) && setStep((s) => s + 1)}>Next</Button>
             ) : (
               <Button onClick={submit} loading={busy}>

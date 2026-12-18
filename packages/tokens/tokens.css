@@ -92,7 +92,7 @@
   --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
   --duration-micro: 140ms;
   --duration-ui: 220ms;
-  --duration-reveal: 400ms;
+  --duration-reveal: 650ms;
 }
 
 /* ---- section themes: <section data-theme="white|offwhite|navy"> ----

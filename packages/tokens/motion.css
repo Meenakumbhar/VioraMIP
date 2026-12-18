@@ -5,16 +5,54 @@
  * - prefers-reduced-motion removes all movement
  */
 
-/* Scroll reveal: below-the-fold only. Content stays visible without JS:
-   the hidden state applies only once the reveal script has added .js-reveal to <html>. */
-.js-reveal [data-reveal]:not(.is-revealed) {
-  opacity: 0;
-  transform: translateY(16px);
+/* Hero entrance (CSS only, plays once on load). The headline and the visual move with transform
+   only, never opacity, so the LCP element paints in the very first frame. Small items also fade. */
+@keyframes rise {
+  from { transform: translateY(28px); }
 }
-[data-reveal] {
+@keyframes rise-fade {
+  from { opacity: 0; transform: translateY(20px); }
+}
+@keyframes draw-x {
+  from { transform: scaleX(0); }
+}
+.hero-rise { animation: rise 700ms var(--ease-out) both; animation-delay: var(--d, 0ms); }
+.hero-fade { animation: rise-fade 600ms var(--ease-out) both; animation-delay: var(--d, 0ms); }
+.hero-draw { transform-origin: left; animation: draw-x 700ms var(--ease-out) both; animation-delay: var(--d, 0ms); }
+
+/* Scroll reveal: below-the-fold only. Content stays visible without JS:
+   the hidden state applies only once the reveal script has added .js-reveal to <html>.
+   The children of a revealed block come in one after another (stagger). */
+.js-reveal [data-reveal]:not(.is-revealed) > * {
+  opacity: 0;
+  transform: translateY(32px);
+}
+[data-reveal] > * {
   transition:
     opacity var(--duration-reveal) var(--ease-out),
     transform var(--duration-reveal) var(--ease-out);
+}
+[data-reveal] > :nth-child(2) { transition-delay: 90ms; }
+[data-reveal] > :nth-child(3) { transition-delay: 180ms; }
+[data-reveal] > :nth-child(4) { transition-delay: 270ms; }
+[data-reveal] > :nth-child(5) { transition-delay: 360ms; }
+[data-reveal] > :nth-child(n + 6) { transition-delay: 450ms; }
+
+/* Timeline: the connecting rule draws across once the steps come into view. */
+.js-reveal [data-reveal]:not(.is-revealed) > .draw-rule { opacity: 1; transform: scale(0); }
+[data-reveal] > .draw-rule { transform-origin: top left; transition: transform 900ms var(--ease-out) 150ms; }
+
+/* Marquee (industries strip): desktop only, pauses on hover and when off-screen. */
+@keyframes marquee {
+  to { transform: translateX(-50%); }
+}
+.marquee-track { display: flex; flex-wrap: wrap; gap: 0.625rem; }
+.marquee-track [aria-hidden="true"] { display: none; } /* the duplicate set exists only for the loop */
+@media (min-width: 48rem) and (prefers-reduced-motion: no-preference) {
+  .marquee { overflow: hidden; mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
+  .marquee-track { flex-wrap: nowrap; width: max-content; animation: marquee 40s linear infinite; }
+  .marquee-track [aria-hidden="true"] { display: contents; }
+  .marquee:hover .marquee-track, .marquee.is-offscreen .marquee-track { animation-play-state: paused; }
 }
 
 /* Hover arrow nudge (links and buttons with a trailing arrow) */
@@ -62,10 +100,12 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-  .js-reveal [data-reveal]:not(.is-revealed) {
+  .js-reveal [data-reveal]:not(.is-revealed) > *,
+  .js-reveal [data-reveal]:not(.is-revealed) > .draw-rule {
     opacity: 1;
     transform: none;
   }
+
   @view-transition {
     navigation: none;
   }

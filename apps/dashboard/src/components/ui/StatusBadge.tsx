@@ -8,6 +8,7 @@ const STATUS: Record<JobStatus, { label: string; className: string }> = {
   proof_ready: { label: "Proof ready", className: "bg-warning-50 text-warning" },
   changes_requested: { label: "Changes requested", className: "bg-warning-50 text-warning ring-1 ring-warning/30" },
   approved: { label: "Approved", className: "bg-success-50 text-success" },
+  printing: { label: "Printing", className: "bg-success-50 text-success" },
   delivered: { label: "Delivered", className: "bg-success-50 text-success ring-1 ring-success/30" },
   closed: { label: "Closed", className: "bg-offwhite text-muted" },
   on_hold: { label: "On hold", className: "bg-offwhite text-charcoal ring-1 ring-input-border/40" },

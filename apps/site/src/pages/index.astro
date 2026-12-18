@@ -40,9 +40,14 @@ const bento = [
   </PageHero>
 
   <section data-theme="navy" class="pb-16" aria-label="Industries we serve">
-    <div class="container-page flex flex-wrap items-center gap-2.5 border-t border-navy-700 pt-7">
-      <span class="mr-3 text-folio font-semibold text-subtle uppercase">Serving —</span>
-      {INDUSTRIES.map((i) => <Chip>{i.name}</Chip>)}
+    <div class="container-page flex items-center gap-2.5 border-t border-navy-700 pt-7">
+      <span class="mr-3 shrink-0 text-folio font-semibold text-subtle uppercase">Serving —</span>
+      <div class="marquee min-w-0 flex-1" data-marquee>
+        <div class="marquee-track pr-2.5">
+          {INDUSTRIES.map((i) => <Chip>{i.name}</Chip>)}
+          <span aria-hidden="true">{INDUSTRIES.map((i) => <Chip>{i.name}</Chip>)}</span>
+        </div>
+      </div>
     </div>
   </section>
 

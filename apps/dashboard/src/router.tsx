@@ -4,6 +4,7 @@ import { createRootRouteWithContext, createRoute, createRouter, lazyRouteCompone
 import type { JobStatus, Me, Role } from "@viora/contracts";
 import { sessionQuery } from "./api.ts";
 import { Shell } from "./components/Shell.tsx";
+import { AppError } from "./components/ui/States.tsx";
 
 type Ctx = { queryClient: QueryClient };
 const root = createRootRouteWithContext<Ctx>()({
@@ -91,7 +92,7 @@ const tree = root.addChildren([
 ]);
 
 export const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 15_000, retry: (n, e) => n < 2 && !(e as { status?: number }).status } } });
-export const router = createRouter({ routeTree: tree, context: { queryClient }, defaultPreload: "intent", scrollRestoration: true });
+export const router = createRouter({ routeTree: tree, context: { queryClient }, defaultErrorComponent: AppError, defaultPreload: "intent", scrollRestoration: true });
 
 declare module "@tanstack/react-router" {
   interface Register {

@@ -126,11 +126,10 @@ interface Me { id; name; email; role: Role; organisation?: { id; name };  // und
 
 | Method & path | Request | Response | Who | Screen |
 |---|---|---|---|---|
-| `GET /catalog/services` | — | `{ categories: [{ category, name, services: [{ id, name }] }] }` | all | D3 step 1 |
-| `POST /jobs` | `{ title, serviceCategory, serviceId, brief, priority, dueAt, timeZone, uploadIds?: string[] }` | `201 Job` (status `submitted`) | client | D3 submit |
+| `POST /jobs` | `{ title, brief, priority, dueAt, timeZone, uploadIds?: string[] }` | `201 Job` (status `submitted`; service = the organisation's `mainService`) | client | D3 submit |
 | `GET /jobs` | `?status&category&organisationId&assigneeId&dueFrom&dueTo&q&cursor&limit&sort` | `{ items: JobSummary[], nextCursor }` | all (scoped) | D4, D7 |
 | `GET /jobs/:id` | — | `Job` | all (scoped) | D5 |
-| `PATCH /jobs/:id` | `{ status?, assigneeId?, dueAt?, scope?, revisionsAllowed? }` + `If-Match` | `Job` | staff/admin | D5, D7 |
+| `PATCH /jobs/:id` | `{ status?, assigneeId?, dueAt?, scope?, revisionsAllowed?, serviceCategory? }` + `If-Match` | `Job` | staff/admin | D5, D7 |
 | `POST /jobs/:id/accept-scope` | — | `Job` (status `in_design`) | client | D5 |
 | `POST /jobs/:id/cancel` | `{ reason }` | `Job` | client (before `in_design`), admin | D5 |
 | `GET /jobs/:id/activity` | `?cursor` | `{ items: ActivityEvent[], nextCursor }` | all | D5 tab |
@@ -154,8 +153,8 @@ Uploads use two steps, so large print files go straight to storage:
 | `PUT <uploadUrl>` | file bytes (to storage) | storage response |
 | `POST /uploads/:uploadId/complete` | — | `FileRef` |
 | `GET /jobs/:id/files` | `?kind` | `{ items: FileRef[] }` |
-| `GET /files` | `?cursor` (client: delivered files across their organisation) | `{ items: (FileRef & { job: JobSummary })[], nextCursor }` |
-| `GET /files/:id/download` | — | `302` redirect to a short-lived signed URL |
+| `GET /files` | `?cursor` (client: files on jobs that are printing, delivered or closed) | `{ items: (FileRef & { job: JobSummary })[], nextCursor }` |
+| `GET /files/:id/download` | — | `302` redirect to a short-lived signed URL. For clients, `403 download_locked` until the job is `printing`, `delivered` or `closed` |
 
 Limits (proposed; configurable later):
 - **Size:** 2 GB per file. Over the limit returns 413.
@@ -219,7 +218,7 @@ Rules:
 | `GET /organisation` | — | `Organisation` (client's own, read-only) | Client org page |
 
 ```ts
-interface Organisation { id; name; type: OrganisationType; country: string;
+interface Organisation { id; name; type: OrganisationType; country: string; mainService: ServiceCategory;
   contacts: Array<UserSummary & { email: string }>;
   agreement: { engagementModel: EngagementModel; revisionsAllowedDefault: number;
                standardTurnaround?: string;          // e.g. "48h", "next business day"
@@ -237,7 +236,7 @@ interface Organisation { id; name; type: OrganisationType; country: string;
 | Public: all other pages | none (static content collections) |
 | D1 Login | `POST /auth/login`, `GET /auth/session` |
 | D2 Overview | `GET /overview` |
-| D3 New request | `GET /catalog/services`, `POST /uploads` (+ PUT, complete), `POST /jobs` |
+| D3 New request | `GET /organisation` (main service), `POST /uploads` (+ PUT, complete), `POST /jobs` |
 | D4 Jobs list | `GET /jobs` |
 | D5 Job detail | `GET /jobs/:id`, `GET /jobs/:id/proofs`, `/files`, `/messages`, `/activity`, `PATCH /jobs/:id`, `POST /jobs/:id/accept-scope` |
 | D6 Proof review | `GET /proofs/:id`, `GET/POST /proofs/:id/comments`, `POST /proofs/:id/decision` |
@@ -252,3 +251,9 @@ interface Organisation { id; name; type: OrganisationType; country: string;
 - Proof page rendering (PDF to page images) and retention policy.
 - Audit log of approvals (who approved which version, and when). Important for white-label accountability.
 - Data retention and GDPR export and delete for client data (UK and EU clients).
+- **Enforce on the server, not just the UI:** org scoping, status transitions, revision limits and the client download lock. The mock API's rules (`apps/dashboard/src/mocks/handlers.ts`) are the reference, and `handlers.test.ts` lists the expected behaviour.
+- **Contract test:** `mocks/contracts.test.ts` checks every read endpoint against `@viora/contracts` for each role. Point it at the real API to accept the backend.
+- Validate every request body with the shared zod schemas (`NewJobRequest`, `JobPatch`, `Agreement.partial()`, …).
+- Cursor paging: the demo returns `nextCursor: null` everywhere. The real API needs it for `/jobs`, `/files`, `/activity` and `/notifications`.
+- Sessions: HttpOnly secure cookie plus CSRF token (the demo uses sessionStorage); real sign-in, invites and password reset.
+- Optimistic concurrency: `If-Match` on job version (the demo doesn't check it).

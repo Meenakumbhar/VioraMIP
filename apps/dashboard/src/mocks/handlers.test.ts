@@ -11,7 +11,7 @@ class MemStorage {
 Object.assign(globalThis, { localStorage: new MemStorage(), sessionStorage: new MemStorage() });
 
 const { handle } = await import("./handlers.ts");
-type J = { id: string; status: string; revisions: { used: number; allowed: number } };
+type J = { id: string; status: string; revisions: { used: number; allowed: number }; service: { category: string } };
 const as = (email: string) => handle("POST", "/auth/login", { email, password: "x" });
 const err = (fn: () => unknown) => {
   try {
@@ -32,8 +32,9 @@ describe("mock API — job lifecycle rules (blueprint 03 §3.2, 07 §4)", () => 
   it("runs submit → scope → accept → proof → changes → proof → approve → deliver, enforcing the rules", () => {
     as("priya@example.test");
     const due = new Date(Date.now() + 86_400_000).toISOString();
-    const job = handle("POST", "/jobs", { title: "Test paper", serviceCategory: "publication_design", serviceId: "publication_design:Newspaper pagination", brief: { description: "Twenty-four pages of local news please." }, priority: "standard", dueAt: due, timeZone: "Europe/London" }) as J;
+    const job = handle("POST", "/jobs", { title: "Test paper", brief: { description: "Twenty-four pages of local news please." }, priority: "standard", dueAt: due, timeZone: "Europe/London" }) as J;
     expect(job.status).toBe("submitted");
+    expect(job.service.category).toBe("publication_design"); // Northshire's main service — the client never picks one
     expect(err(() => handle("PATCH", `/jobs/${job.id}`, { status: "scoping" })).status).toBe(403); // clients can't manage jobs
 
     as("arjun@example.test");
@@ -61,8 +62,20 @@ describe("mock API — job lifecycle rules (blueprint 03 §3.2, 07 §4)", () => 
     expect((handle("POST", `/proofs/${v2.id}/decision`, { decision: "approve" }) as { job: J }).job.status).toBe("approved");
 
     as("arjun@example.test");
-    expect(err(() => handle("PATCH", `/jobs/${job.id}`, { status: "delivered" })).code).toBe("no_deliverables");
-    handle("POST", `/uploads/${upload("deliverable", job.id)}/complete`, {});
+    expect(err(() => handle("PATCH", `/jobs/${job.id}`, { status: "printing" })).code).toBe("no_deliverables");
+    const final = handle("POST", `/uploads/${upload("deliverable", job.id)}/complete`, {}) as { id: string };
+
+    as("priya@example.test"); // approved but not yet printing: downloads stay locked
+    expect(err(() => handle("GET", `/files/${final.id}/download`, undefined)).code).toBe("download_locked");
+    expect((handle("GET", "/files", undefined) as { items: { id: string }[] }).items.some((f) => f.id === final.id)).toBe(false);
+
+    as("arjun@example.test");
+    expect((handle("PATCH", `/jobs/${job.id}`, { status: "printing" }) as J).status).toBe("printing");
+
+    as("priya@example.test"); // printing unlocks downloads
+    expect(handle("GET", `/files/${final.id}/download`, undefined)).toEqual({ name: "f.pdf" });
+
+    as("arjun@example.test");
     expect((handle("PATCH", `/jobs/${job.id}`, { status: "delivered" }) as J).status).toBe("delivered");
 
     as("priya@example.test");

@@ -1,5 +1,5 @@
 import { getRouteApi, Link } from "@tanstack/react-router";
-import type { FileRef, Job, JobStatus } from "@viora/contracts";
+import { canClientDownload, SERVICE_LABEL, type FileRef, type Job, type JobStatus, type ServiceCategory } from "@viora/contracts";
 import { useRef, useState, type FormEvent } from "react";
 import { useAcceptScope, useActivity, useCancelJob, useJob, useJobFiles, useMe, useMessages, usePatchJob, usePostMessage, useProofs, useTeam, useUploadFiles, useUploadProof } from "../api.ts";
 import { ActivityFeed } from "../components/Activity.tsx";
@@ -62,7 +62,7 @@ export default function JobDetail() {
           </nav>
           {tab === "overview" && <OverviewTab j={j} />}
           {tab === "proofs" && <ProofsTab jobId={jobId} tz={tz} />}
-          {tab === "files" && <FilesTab jobId={jobId} tz={tz} />}
+          {tab === "files" && <FilesTab jobId={jobId} tz={tz} canDownload={staff || canClientDownload(j.status)} />}
           {tab === "messages" && <MessagesTab jobId={jobId} myId={me.id} tz={tz} />}
           {tab === "activity" && <ActivityTab jobId={jobId} />}
         </div>
@@ -154,7 +154,7 @@ function ProofsTab({ jobId, tz }: { jobId: string; tz: string }) {
   );
 }
 
-function FileList({ files, tz }: { files: FileRef[]; tz: string }) {
+function FileList({ files, tz, canDownload }: { files: FileRef[]; tz: string; canDownload: boolean }) {
   if (!files.length) return <p className="p-5 text-small text-muted">None yet.</p>;
   return (
     <ul className="divide-y divide-rule">
@@ -167,30 +167,34 @@ function FileList({ files, tz }: { files: FileRef[]; tz: string }) {
               {fmtSize(f.sizeBytes)} · {f.uploadedBy.name} · {fmtDate(f.uploadedAt, tz)}
             </p>
           </div>
-          <button type="button" onClick={() => downloadFile(f.id)} className="font-semibold text-blue hover:underline">
-            Download
-          </button>
+          {canDownload && (
+            <button type="button" onClick={() => downloadFile(f.id)} className="font-semibold text-blue hover:underline">
+              Download
+            </button>
+          )}
         </li>
       ))}
     </ul>
   );
 }
 
-function FilesTab({ jobId, tz }: { jobId: string; tz: string }) {
+/** Clients see what's on file, but downloads open only once the job is printing or delivered. */
+function FilesTab({ jobId, tz, canDownload }: { jobId: string; tz: string; canDownload: boolean }) {
   const q = useJobFiles(jobId);
   if (q.isPending) return <Loading />;
   if (q.isError) return <ErrorState error={q.error} retry={q.refetch} />;
   const by = (k: FileRef["kind"]) => q.data.items.filter((f) => f.kind === k);
   return (
     <div className="grid gap-6">
+      {!canDownload && <p className="rounded-md border border-rule bg-white px-5 py-3 text-small text-muted">🔒 Downloads open once the Viora team marks this job as printing or delivered. You can review proofs online in the meantime.</p>}
       <Panel title="Final files" flush>
-        <FileList files={by("deliverable")} tz={tz} />
+        <FileList files={by("deliverable")} tz={tz} canDownload={canDownload} />
       </Panel>
       <Panel title="Proof files" flush>
-        <FileList files={by("proof")} tz={tz} />
+        <FileList files={by("proof")} tz={tz} canDownload={canDownload} />
       </Panel>
       <Panel title="Brief assets" flush>
-        <FileList files={[...by("brief_asset"), ...by("attachment")]} tz={tz} />
+        <FileList files={[...by("brief_asset"), ...by("attachment")]} tz={tz} canDownload={canDownload} />
       </Panel>
     </div>
   );
@@ -267,7 +271,7 @@ function NextStep({ j, latestProofId, staff }: { j: Job; latestProofId: string |
           Review proof
         </Link>
       )}
-      {!staff && j.status === "delivered" && (
+      {!staff && (j.status === "delivered" || j.status === "printing") && (
         <Link to="/jobs/$jobId" params={{ jobId: j.id }} search={{ tab: "files" }} className="mt-4 inline-flex h-11 items-center rounded-pill bg-blue px-5 font-semibold text-white hover:bg-blue-hover">
           Go to final files
         </Link>
@@ -333,6 +337,14 @@ function StaffActions({ j, isAdmin }: { j: Job; isAdmin: boolean }) {
           </form>
         )}
 
+        <SelectField
+          label="Service"
+          value={j.service.category}
+          onChange={(e) => patch.mutate({ serviceCategory: e.target.value as ServiceCategory })}
+          hint="Defaults to the client's main service."
+          options={Object.entries(SERVICE_LABEL).map(([value, label]) => ({ value, label }))}
+        />
+
         {team.data && (
           <SelectField
             label="Assignee"
@@ -354,7 +366,7 @@ function StaffActions({ j, isAdmin }: { j: Job; isAdmin: boolean }) {
           </div>
         )}
 
-        {["approved", "delivered"].includes(j.status) && (
+        {["approved", "printing", "delivered"].includes(j.status) && (
           <div className="grid gap-3 rounded-md bg-offwhite p-4">
             <p className="text-small font-semibold text-navy">Final files</p>
             <label className="inline-flex h-9 cursor-pointer items-center justify-center rounded-pill border-[1.5px] border-input-border bg-white px-4 text-small font-semibold text-navy hover:border-navy">
@@ -362,6 +374,11 @@ function StaffActions({ j, isAdmin }: { j: Job; isAdmin: boolean }) {
               <input type="file" multiple className="sr-only" onChange={(e) => e.target.files?.length && deliver.mutate(Array.from(e.target.files))} />
             </label>
             {j.status === "approved" && (
+              <Button size="sm" variant="secondary" onClick={() => status("printing")} loading={patch.isPending}>
+                Mark as printing (unlocks client downloads)
+              </Button>
+            )}
+            {(j.status === "approved" || j.status === "printing") && (
               <Button size="sm" variant="success" onClick={() => status("delivered")} loading={patch.isPending}>
                 Mark delivered &amp; notify client
               </Button>
@@ -376,7 +393,7 @@ function StaffActions({ j, isAdmin }: { j: Job; isAdmin: boolean }) {
               Back to design
             </Button>
           )}
-          {["submitted", "scoping", "in_design", "proof_ready", "changes_requested", "approved"].includes(j.status) && (
+          {["submitted", "scoping", "in_design", "proof_ready", "changes_requested", "approved", "printing"].includes(j.status) && (
             <Button size="sm" variant="secondary" onClick={() => status("on_hold")}>
               Put on hold
             </Button>

@@ -28,4 +28,6 @@ jobs:
       - name: Bundle isolation (public site must not contain dashboard code)
         run: pnpm check:isolation
       - name: Lighthouse CI (performance budgets, blueprint 06)
-        run: pnpm dlx @lhci/cli@0.18.0 autorun --config=lighthouserc.json
+        run: pnpm lhci
+      - name: Accessibility (axe, WCAG 2.2 AA) on every page and dashboard screen
+        run: pnpm test:a11y

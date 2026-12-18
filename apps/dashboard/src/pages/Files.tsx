@@ -11,14 +11,14 @@ export default function Files() {
   const q = useAllFiles();
   return (
     <>
-      <PageHeader title="Files" crumb="Final files delivered across your jobs" />
+      <PageHeader title="Files" crumb="Final files you can download" />
       <Panel flush>
         {q.isPending ? (
           <Loading />
         ) : q.isError ? (
           <ErrorState error={q.error} retry={q.refetch} />
         ) : !q.data.items.length ? (
-          <Empty title="No delivered files yet">Final files appear here once a job is delivered.</Empty>
+          <Empty title="No files to download yet">Final files appear here once the Viora team marks a job as printing or delivered.</Empty>
         ) : (
           <table className="w-full text-left text-small">
             <thead className="bg-offwhite text-xs tracking-wide text-muted uppercase">

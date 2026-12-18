@@ -108,7 +108,7 @@ Clients' own customers (white-label end customers) **don't** get accounts, as de
 It maps directly to the business's 5-step delivery workflow:
 
 ```
-submitted → scoping → in_design → proof_ready ⇄ changes_requested → approved → delivered → closed
+submitted → scoping → in_design → proof_ready ⇄ changes_requested → approved → (printing) → delivered → closed
                 ↘ on_hold (any active stage)            ↘ cancelled (before delivered)
 ```
 
@@ -119,8 +119,11 @@ submitted → scoping → in_design → proof_ready ⇄ changes_requested → ap
 | `in_design` | Design | Staff |
 | `proof_ready` | Review | Client |
 | `changes_requested` | Review (revision round n of N) | Staff |
-| `approved` | Review complete | Staff |
+| `approved` | Review complete; final files uploaded | Staff |
+| `printing` *(optional)* | In print; **client downloads unlock here** | Staff (mark delivered) |
 | `delivered` | Handover (final files) | Client (download) |
+
+Clients can download files only once a job is `printing`, `delivered` or `closed` (`canClientDownload` in `@viora/contracts`). Before that they can see the file list and review proofs online. Each job takes the **organisation's main service**, set by an admin. Clients don't pick a service when they submit a request; staff can change it on a job.
 | `closed` / `cancelled` / `on_hold` | — | — |
 
 ### 3.3 Modules and routes

@@ -12,6 +12,15 @@ export const ServiceCategory = z.enum([
   "white_label",
 ]);
 export type ServiceCategory = z.infer<typeof ServiceCategory>;
+export const SERVICE_LABEL: Record<ServiceCategory, string> = {
+  publication_design: "Newspaper, editorial & publication design",
+  creative_design: "Creative design services",
+  print_marketing: "Print, marketing & production design",
+  digital_design: "Digital design solutions",
+  branding_corporate: "Branding & corporate communications",
+  specialist_stationery: "Specialist & personal stationery",
+  white_label: "White-label design & outsourcing",
+};
 
 export const EngagementModel = z.enum(["project", "monthly", "overflow_urgent", "dedicated_white_label"]);
 export type EngagementModel = z.infer<typeof EngagementModel>;
@@ -39,6 +48,7 @@ export const JobStatus = z.enum([
   "proof_ready",
   "changes_requested",
   "approved",
+  "printing", // set by Viora after approval; unlocks client downloads (as does "delivered")
   "delivered",
   "closed",
   "on_hold",

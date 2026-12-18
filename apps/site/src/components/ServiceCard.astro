@@ -1,0 +1,27 @@
+---
+import Button from "./Button.astro";
+import Card from "./Card.astro";
+import Chip from "./Chip.astro";
+import Heading from "./Heading.astro";
+import ServiceImage from "./ServiceImage.astro";
+import { byKey } from "../data/site.ts";
+import type { ServiceKey } from "./ServiceImage.astro";
+
+interface Props {
+  service: ServiceKey;
+  wide?: boolean;
+  class?: string;
+}
+const { service, wide = false, class: extra } = Astro.props;
+const s = byKey(service);
+---
+
+<Card lift pad="media" class:list={["flex flex-col", extra]}>
+  <ServiceImage service={service} height={wide ? 240 : 180} />
+  <div class="flex flex-1 flex-col px-3 pt-5">
+    {wide && <Chip variant="tag" class="mb-3 self-start">Our specialism</Chip>}
+    <Heading as="h3" text={`${s.key}. ${s.name}`} />
+    <p class="mt-2.5 mb-5 flex-1 text-small text-subtle">{s.summary}</p>
+    <Button href={s.href} variant="ghost" size="sm" arrow class="self-start">Explore {s.short.toLowerCase()}</Button>
+  </div>
+</Card>

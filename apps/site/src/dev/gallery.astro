@@ -1,0 +1,196 @@
+---
+/**
+ * DEV-ONLY component gallery (injected by astro.config.mjs only for `astro dev`).
+ * Review point for Phase 1: every token, component and state on every section theme.
+ */
+import BaseLayout from "../layouts/BaseLayout.astro";
+import Button from "../components/Button.astro";
+import Card from "../components/Card.astro";
+import Chip from "../components/Chip.astro";
+import ChoiceCard from "../components/ChoiceCard.astro";
+import Field from "../components/Field.astro";
+import Folio from "../components/Folio.astro";
+import Heading from "../components/Heading.astro";
+import Icon, { type IconName } from "../components/Icon.astro";
+import Logo from "../components/Logo.astro";
+import Section from "../components/Section.astro";
+import ServiceImage, { type ServiceKey } from "../components/ServiceImage.astro";
+
+const palette = [
+  { name: "Primary Navy", hex: "#14243A", token: "navy", use: "Headings, nav, footer, dark sections", share: "25%" },
+  { name: "Accent Blue", hex: "#3478C8", token: "blue", use: "Buttons, links on white, highlights", share: "5%" },
+  { name: "Off-white", hex: "#F4F6F8", token: "offwhite", use: "Section backgrounds", share: "20%" },
+  { name: "Charcoal", hex: "#222B36", token: "charcoal", use: "Body text, secondary headings", share: "10%" },
+  { name: "White", hex: "#FFFFFF", token: "white", use: "Cards, space, text on dark", share: "40%" },
+];
+const support = ["blue-hover", "muted", "muted-on-navy", "rule", "input-border", "navy-800", "navy-700", "success", "warning", "danger"];
+const themes = ["white", "offwhite", "navy"] as const;
+const icons: IconName[] = ["arrow-right", "check", "chevron-down", "menu", "close", "plus", "mail", "clock", "shield", "globe"];
+const services: [ServiceKey, string][] = [
+  ["A", "Newspaper, editorial & publication design"],
+  ["B", "Creative design"],
+  ["C", "Print, marketing & production"],
+  ["D", "Digital design"],
+  ["E", "Branding & corporate communications"],
+  ["F", "Specialist & personal stationery"],
+  ["G", "White-label design & outsourcing"],
+];
+---
+
+<BaseLayout title="Component gallery" description="Viora design system gallery (development only)." noindex>
+  <header data-theme="navy" class="border-b border-line py-5">
+    <div class="container-page flex items-center justify-between gap-6">
+      <Logo />
+      <p class="text-small text-subtle">Design system gallery · Phase 1 review · dev only</p>
+    </div>
+  </header>
+
+  <main id="main">
+    <Section theme="white" pad="sm">
+      <Folio>01 — Colour</Folio>
+      <Heading as="h1" size="h2" text="final palette and recommended distribution" />
+      <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        {
+          palette.map((c) => (
+            <div class="overflow-hidden rounded-md border border-line">
+              <div class="h-24" style={`background:${c.hex}`} />
+              <div class="p-4">
+                <p class="font-semibold text-heading">{c.name}</p>
+                <p class="text-small text-subtle">{c.hex} · <code>{c.token}</code> · ~{c.share}</p>
+                <p class="mt-1 text-small">{c.use}</p>
+              </div>
+            </div>
+          ))
+        }
+      </div>
+      <div class="mt-6 flex h-6 overflow-hidden rounded-sm border border-line" aria-label="Colour distribution bar">
+        <span class="bg-white" style="width:40%"></span><span class="bg-navy" style="width:25%"></span><span class="bg-offwhite" style="width:20%"></span><span class="bg-charcoal" style="width:10%"></span><span class="bg-blue" style="width:5%"></span>
+      </div>
+      <p class="mt-6 text-small font-semibold text-heading">Supporting neutrals &amp; states (functional, not brand colours)</p>
+      <div class="mt-3 flex flex-wrap gap-3">
+        {support.map((t) => <span class="inline-flex items-center gap-2 text-small"><span class="size-5 rounded-sm border border-line" style={`background:var(--color-${t})`} />{t}</span>)}
+      </div>
+    </Section>
+
+    <Section theme="offwhite" pad="sm">
+      <Folio>02 — Typography</Folio>
+      <Heading as="h2" text="Open Sans — bold headers, semibold subheaders, regular body" />
+      <div class="mt-8 space-y-6 rounded-md border border-line bg-card p-6 md:p-10">
+        <div><p class="text-small text-subtle">display · 38→60px · Bold 700</p><Heading as="h3" size="display" text="your global white-label design partner" /></div>
+        <div><p class="text-small text-subtle">h1 · 34→50px · Bold 700</p><Heading as="h3" size="h1" text="newspaper, editorial & publication design" /></div>
+        <div><p class="text-small text-subtle">h2 · 28→38px · Bold 700</p><Heading as="h3" size="h2" text="a simple, collaborative delivery model" /></div>
+        <div><p class="text-small text-subtle">h3 · 19→21px · Semibold 600</p><Heading as="h3" size="h3" text="white-label capability" /></div>
+        <div><p class="text-small text-subtle">h4 · 16→17px · Semibold 600</p><Heading as="h4" text="formats and handover" /></div>
+        <div><p class="text-small text-subtle">lead · 18→20px · Regular 400</p><p class="max-w-[65ch] text-lead">Dependable design capacity for publishers, printers, agencies and brands worldwide.</p></div>
+        <div><p class="text-small text-subtle">body · 16px · Regular 400</p><p class="max-w-[65ch]">Clients share briefs, content, assets and feedback digitally; design work is completed remotely and approved files are handed over electronically.</p></div>
+        <div><p class="text-small text-subtle">small · 14px</p><p class="text-small">Printing and physical fulfilment are not included unless separately agreed.</p></div>
+        <p class="text-small text-subtle">Headings above were typed in lowercase — <code>Heading</code> applies Title Case automatically.</p>
+      </div>
+    </Section>
+
+    {
+      themes.map((theme) => (
+        <Section theme={theme} pad="sm">
+          <Folio>03 — Components on “{theme}”</Folio>
+          <Heading as="h2" text={`buttons, chips and cards on ${theme}`} />
+          <div class="mt-8 flex flex-wrap items-center gap-4">
+            <Button href="#">Request a quote</Button>
+            <Button href="#" variant="secondary" arrow>Explore services</Button>
+            <Button href="#" variant="secondary">Client login</Button>
+            <Button href="#" variant="ghost" arrow>Explore</Button>
+            <Button size="sm">Small</Button>
+            <Button size="lg" arrow>Large</Button>
+          </div>
+          <div class="mt-6 flex flex-wrap gap-2">
+            <Chip>Newspaper publishers</Chip>
+            <Chip>Commercial printers</Chip>
+            <Chip>Agencies</Chip>
+            <Chip variant="tag">Our specialism</Chip>
+          </div>
+          <div class="mt-8 grid gap-6 md:grid-cols-3">
+            <Card lift>
+              <p class="text-[2.25rem] font-bold leading-none text-blue">01</p>
+              <Heading as="h3" text="global design partner" class="mt-4" />
+              <p class="mt-2 text-subtle">Remote creative support across markets, industries and time zones.</p>
+            </Card>
+            <Card pad="media" lift>
+              <ServiceImage service="C" height={160} />
+              <div class="px-3 pt-5">
+                <Heading as="h3" text="print, marketing & production" />
+                <p class="mt-2 text-small text-subtle">Flyers, posters, stationery and print-ready artwork.</p>
+                <Button href="#" variant="ghost" size="sm" arrow class="mt-4">Explore</Button>
+              </div>
+            </Card>
+            <Card>
+              <Heading as="h4" text="what to expect" />
+              <ul class="mt-3 space-y-2 text-small">
+                {["Reply within 24 hours", "NDA available", "Scope agreed up front"].map((t) => (
+                  <li class="flex gap-2"><Icon name="check" size={20} class="text-blue" />{t}</li>
+                ))}
+              </ul>
+            </Card>
+          </div>
+        </Section>
+      ))
+    }
+
+    <Section theme="white" pad="sm">
+      <Folio>04 — Service images</Folio>
+      <Heading as="h2" text="one image block per service" />
+      <p class="mt-3 max-w-[65ch] text-subtle">CSS illustrations stand in until real samples or photos arrive; then pass <code>src</code> for an optimised, lazy-loaded image.</p>
+      <div class="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        {services.map(([key, name]) => (
+          <figure>
+            <ServiceImage service={key} height={180} />
+            <figcaption class="mt-2 text-small font-semibold text-heading">{key}. {name}</figcaption>
+          </figure>
+        ))}
+      </div>
+    </Section>
+
+    <Section theme="offwhite" pad="sm">
+      <Folio>05 — Forms</Folio>
+      <Heading as="h2" text="fields, choice cards and states" />
+      <form class="mt-8 grid gap-6 rounded-md border border-line bg-card p-6 md:grid-cols-2 md:p-10" novalidate>
+        <Field name="name" label="Full name" required autocomplete="name" placeholder="Jane Smith" />
+        <Field name="email" type="email" label="Work email" required autocomplete="email" error="Please enter a valid email address" />
+        <Field name="country" type="select" label="Country" required options={[{ value: "GB", label: "United Kingdom" }, { value: "US", label: "United States" }, { value: "IN", label: "India" }]} />
+        <Field name="deadline" type="date" label="Ideal start or deadline" hint="Optional" />
+        <Field name="brief" type="textarea" label="Tell us about the work" required placeholder="Publication, formats, page count, current workflow…" class="md:col-span-2" />
+        <fieldset class="md:col-span-2">
+          <legend class="mb-3 text-small font-semibold text-heading">How would you like to work?</legend>
+          <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <ChoiceCard name="engagement" value="project" label="Project" description="Defined assignment" />
+            <ChoiceCard name="engagement" value="monthly" label="Monthly" description="Recurring capacity" checked />
+            <ChoiceCard name="engagement" value="overflow_urgent" label="Overflow / urgent" />
+            <ChoiceCard name="engagement" value="not_sure" label="Not sure yet" />
+          </div>
+        </fieldset>
+        <fieldset class="md:col-span-2">
+          <legend class="mb-3 text-small font-semibold text-heading">What do you need?</legend>
+          <div class="grid gap-3 sm:grid-cols-2">
+            <ChoiceCard type="checkbox" name="services" value="publication_design" label="Publication design" checked />
+            <ChoiceCard type="checkbox" name="services" value="print_marketing" label="Print & marketing" />
+          </div>
+        </fieldset>
+        <div class="md:col-span-2"><Button type="submit">Send enquiry</Button></div>
+      </form>
+    </Section>
+
+    <Section theme="white" pad="sm">
+      <Folio>06 — Icons &amp; motion</Folio>
+      <Heading as="h2" text="icon sprite and motion budget" />
+      <div class="mt-6 flex flex-wrap gap-6 text-heading">
+        {icons.map((n) => <span class="flex flex-col items-center gap-1 text-small"><Icon name={n} size={24} />{n}</span>)}
+      </div>
+      <p class="mt-8 max-w-[65ch] text-subtle">Cards below reveal on scroll (opacity + transform, once). Hover the cards for the lift. With “reduce motion” on, nothing moves.</p>
+      <div class="mt-6 grid gap-6 md:grid-cols-3" style="margin-top:60vh">
+        {[1, 2, 3].map((n) => <Card lift><div data-reveal><Heading as="h3" text={`reveal card ${n}`} /><p class="mt-2 text-small text-subtle">Animates only transform and opacity.</p></div></Card>)}
+      </div>
+    </Section>
+  </main>
+</BaseLayout>
+
+<script>
+  import "../scripts/reveal.ts";
+</script>

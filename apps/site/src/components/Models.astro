@@ -1,0 +1,27 @@
+---
+/** The four engagement models, with the commercial principles as small print. */
+import Button from "./Button.astro";
+import Card from "./Card.astro";
+import Chip from "./Chip.astro";
+import Heading from "./Heading.astro";
+import { MODELS, PRINCIPLES } from "../data/site.ts";
+
+interface Props {
+  principles?: boolean;
+}
+const { principles = true } = Astro.props;
+---
+
+<div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-4" data-reveal>
+  {
+    MODELS.map((m, i) => (
+      <Card class="flex flex-col">
+        <Chip variant="tag" class="self-start">Model 0{i + 1}</Chip>
+        <Heading as="h3" text={m.name} class="mt-4" />
+        <p class="mt-2.5 mb-6 flex-1 text-small text-subtle">{m.text}</p>
+        <Button href="/contact" variant="ghost" size="sm" arrow class="self-start">Discuss this model</Button>
+      </Card>
+    ))
+  }
+</div>
+{principles && <p class="mt-8 border-t border-line pt-5 text-small text-subtle">{PRINCIPLES.slice(0, 2).join(" · ")} · {PRINCIPLES[4]}</p>}

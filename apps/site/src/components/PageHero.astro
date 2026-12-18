@@ -1,0 +1,57 @@
+---
+/**
+ * Navy page hero. Optional breadcrumb, CTAs (default: quote + explore) and a right-hand visual (named slot "visual").
+ * Never animated — it holds the LCP element.
+ */
+import Button from "./Button.astro";
+import Folio from "./Folio.astro";
+import Heading from "./Heading.astro";
+
+interface Props {
+  folio: string;
+  title: string;
+  lead: string;
+  crumbs?: { href?: string; label: string }[];
+  ctas?: boolean;
+  display?: boolean;
+}
+const { folio, title, lead, crumbs, ctas = true, display = false } = Astro.props;
+const hasVisual = Astro.slots.has("visual");
+---
+
+<section data-theme="navy" class="pt-14 pb-20 lg:pt-20 lg:pb-24">
+  <div class="container-page grid items-center gap-12 lg:grid-cols-12">
+    <div class:list={[hasVisual ? "lg:col-span-7" : "lg:col-span-9"]}>
+      {
+        crumbs && (
+          <nav aria-label="Breadcrumb" class="mb-6 text-small text-subtle">
+            <ol class="flex flex-wrap gap-2">
+              {crumbs.map((c, i) => (
+                <li class="flex gap-2">
+                  {i > 0 && <span aria-hidden="true">/</span>}
+                  {c.href ? <a href={c.href} class="hover:text-white hover:underline">{c.label}</a> : <span aria-current="page" class="text-white">{c.label}</span>}
+                </li>
+              ))}
+            </ol>
+          </nav>
+        )
+      }
+      <Folio>{folio}</Folio>
+      <Heading as="h1" size={display ? "display" : "h1"} text={title} />
+      <div class="mt-7 h-1 w-24 rounded-sm bg-blue" aria-hidden="true"></div>
+      <p class="mt-7 max-w-[58ch] text-lead text-subtle">{lead}</p>
+      {
+        ctas && (
+          <div class="mt-9 flex flex-wrap gap-4">
+            <slot name="ctas">
+              <Button href="/contact" size="lg">Request a quote</Button>
+              <Button href="/services" variant="secondary" size="lg" arrow>Explore services</Button>
+            </slot>
+          </div>
+        )
+      }
+      <slot />
+    </div>
+    {hasVisual && <div class="lg:col-span-5"><slot name="visual" /></div>}
+  </div>
+</section>

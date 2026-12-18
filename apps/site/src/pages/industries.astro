@@ -1,0 +1,48 @@
+---
+import PageLayout from "../layouts/PageLayout.astro";
+import Chip from "../components/Chip.astro";
+import CtaBand from "../components/CtaBand.astro";
+import Heading from "../components/Heading.astro";
+import PageHero from "../components/PageHero.astro";
+import Section from "../components/Section.astro";
+import SectionHead from "../components/SectionHead.astro";
+import { DECISION_MAKERS, INDUSTRIES, byKey } from "../data/site.ts";
+---
+
+<PageLayout title="Industries" description="Design support for newspaper and magazine publishers, commercial printers, agencies, in-house teams, funeral directors and brands worldwide.">
+  <PageHero
+    folio="Industries"
+    title="Built for the people who keep pages moving."
+    lead="Eight industries we support worldwide — each with its own rhythms, formats and quality standards."
+    crumbs={[{ href: "/", label: "Home" }, { label: "Industries" }]}
+  />
+
+  <Section theme="white">
+    <SectionHead folio="Who we work with" title="Priority industries" />
+    <ol class="border-t-2 border-navy" data-reveal>
+      {
+        INDUSTRIES.map((ind, i) => (
+          <li class="grid gap-3 border-b border-line py-7 lg:grid-cols-12 lg:gap-6">
+            <span class="text-h3 font-bold text-blue lg:col-span-1">{String(i + 1).padStart(2, "0")}</span>
+            <Heading as="h3" text={ind.name} class="lg:col-span-4" />
+            <p class="text-subtle lg:col-span-4">{ind.needs}</p>
+            <ul class="flex flex-col gap-1.5 lg:col-span-3">
+              {ind.services.map((k) => (
+                <li>
+                  <a href={byKey(k).href} class="text-small font-semibold text-link underline-offset-4 hover:underline">{byKey(k).short} →</a>
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))
+      }
+    </ol>
+  </Section>
+
+  <Section theme="offwhite" pad="sm">
+    <SectionHead folio="Decision-makers" title="The roles we partner with" class="lg:mb-8" />
+    <div class="flex flex-wrap gap-2.5" data-reveal>{DECISION_MAKERS.map((d) => <Chip>{d}</Chip>)}</div>
+  </Section>
+
+  <CtaBand />
+</PageLayout>

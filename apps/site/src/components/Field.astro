@@ -1,0 +1,53 @@
+---
+/**
+ * Labelled form field (always-visible label, optional hint, linked error message).
+ * type: text | email | url | date | select | textarea
+ */
+interface Option {
+  value: string;
+  label: string;
+}
+interface Props {
+  name: string;
+  label: string;
+  type?: "text" | "email" | "url" | "date" | "select" | "textarea";
+  required?: boolean;
+  placeholder?: string;
+  hint?: string;
+  error?: string;
+  options?: Option[];
+  autocomplete?: string;
+  rows?: number;
+  class?: string;
+  /** Native constraint attributes (minlength, maxlength, pattern…) passed straight to the control. */
+  [attr: string]: unknown;
+}
+
+const { name, label, type = "text", required = false, placeholder, hint, error, options = [], autocomplete, rows = 5, class: extra, ...attrs } = Astro.props;
+const id = `f-${name}`;
+const describedBy = [hint && `${id}-hint`, `${id}-error`].filter(Boolean).join(" ");
+const control =
+  "w-full rounded-sm border bg-white px-3.5 text-body text-charcoal placeholder:text-muted " +
+  (error ? "border-danger" : "border-input-border") +
+  " focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue";
+---
+
+<div class:list={["flex flex-col gap-1.5", extra]}>
+  <label for={id} class="text-small font-semibold text-heading">
+    {label}{required && <span aria-hidden="true"> *</span>}
+  </label>
+  {hint && <p id={`${id}-hint`} class="text-small text-subtle">{hint}</p>}
+  {
+    type === "textarea" ? (
+      <textarea id={id} name={name} rows={rows} required={required} placeholder={placeholder} aria-invalid={error ? "true" : undefined} aria-describedby={describedBy} class:list={[control, "py-3"]} {...attrs} />
+    ) : type === "select" ? (
+      <select id={id} name={name} required={required} aria-invalid={error ? "true" : undefined} aria-describedby={describedBy} class:list={[control, "h-12"]} {...attrs}>
+        <option value="">{placeholder ?? "Select…"}</option>
+        {options.map((o) => <option value={o.value}>{o.label}</option>)}
+      </select>
+    ) : (
+      <input id={id} name={name} type={type} required={required} placeholder={placeholder} autocomplete={autocomplete} aria-invalid={error ? "true" : undefined} aria-describedby={describedBy} class:list={[control, "h-12"]} {...attrs} />
+    )
+  }
+  <p id={`${id}-error`} class="text-small font-semibold text-danger empty:hidden" aria-live="polite">{error}</p>
+</div>

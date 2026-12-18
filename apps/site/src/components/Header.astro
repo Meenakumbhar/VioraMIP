@@ -1,0 +1,86 @@
+---
+/**
+ * Sticky site header (blueprint 04 P1). Zero JS:
+ * - desktop Services menu opens on hover and on keyboard focus (focus-within); "Services" itself links to /services
+ * - mobile menu is a native <details> disclosure
+ */
+import Button from "./Button.astro";
+import Icon from "./Icon.astro";
+import Logo from "./Logo.astro";
+import { ALL_SERVICES, CLIENT_LOGIN } from "../data/site.ts";
+
+const path = Astro.url.pathname.replace(/\.html$/, "");
+const NAV = [
+  { href: "/white-label", label: "White-label" },
+  { href: "/industries", label: "Industries" },
+  { href: "/how-we-work", label: "How we work" },
+  { href: "/about", label: "About" },
+];
+const current = (href: string) => (path === href || path.startsWith(href + "/") ? "page" : undefined);
+const link = "rounded-sm py-2 text-small font-semibold text-white/90 underline-offset-8 hover:text-white hover:underline aria-[current=page]:text-white aria-[current=page]:underline";
+---
+
+<header data-theme="navy" class="sticky top-0 z-50 border-b border-navy-700">
+  <div class="container-page flex h-16 items-center justify-between gap-6 lg:h-[72px]">
+    <Logo />
+
+    <nav aria-label="Main" class="hidden items-center gap-7 lg:flex">
+      <div class="group relative">
+        <a href="/services" class:list={[link, "inline-flex items-center gap-1"]} aria-current={current("/services")}>
+          Services <Icon name="chevron-down" size={16} class="transition-transform duration-[var(--duration-micro)] group-hover:rotate-180 group-focus-within:rotate-180" />
+        </a>
+        <div
+          class="invisible absolute top-full left-1/2 w-[46rem] -translate-x-1/2 pt-4 opacity-0 transition-opacity duration-[var(--duration-ui)] group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100"
+        >
+          <ul data-theme="white" class="grid grid-cols-2 gap-1 rounded-lg border border-line p-3 shadow-2">
+            {
+              ALL_SERVICES.map((s) => (
+                <li>
+                  <a href={s.href} class="block rounded-md p-3 hover:bg-offwhite focus-visible:bg-offwhite">
+                    <span class="block text-small font-semibold text-heading">{s.key}. {s.name}</span>
+                    <span class="mt-0.5 block text-small text-subtle">{s.summary.split(" — ")[0]}</span>
+                  </a>
+                </li>
+              ))
+            }
+            <li class="col-span-2 mt-1 flex justify-between border-t border-line px-3 pt-3 pb-1 text-small">
+              <span class="text-subtle">Not sure what you need?</span>
+              <a href="/contact" class="font-semibold text-link hover:underline">Request a quote →</a>
+            </li>
+          </ul>
+        </div>
+      </div>
+      {NAV.map((n) => <a href={n.href} class={link} aria-current={current(n.href)}>{n.label}</a>)}
+    </nav>
+
+    <div class="hidden items-center gap-3 lg:flex">
+      <Button href={CLIENT_LOGIN} rel="nofollow" variant="secondary" size="sm">Client login</Button>
+      <Button href="/contact" size="sm">Request a quote</Button>
+    </div>
+
+    <details class="group lg:hidden">
+      <summary class="grid size-11 cursor-pointer list-none place-items-center rounded-sm text-white [&::-webkit-details-marker]:hidden" aria-label="Menu">
+        <Icon name="menu" size={24} class="group-open:hidden" />
+        <Icon name="close" size={24} class="hidden group-open:block" />
+      </summary>
+      <div data-theme="navy" class="fixed inset-x-0 top-16 bottom-0 flex flex-col overflow-y-auto border-t border-navy-700">
+        <nav aria-label="Main" class="container-page flex-1 py-6">
+          <details class="group/svc border-b border-navy-700" open={current("/services") === "page"}>
+            <summary class="flex cursor-pointer list-none items-center justify-between py-4 text-h4 font-semibold text-white [&::-webkit-details-marker]:hidden">
+              Services <Icon name="chevron-down" class="transition-transform group-open/svc:rotate-180" />
+            </summary>
+            <ul class="pb-4">
+              <li><a href="/services" class="block py-2 text-white/90">All services</a></li>
+              {ALL_SERVICES.map((s) => <li><a href={s.href} class="block py-2 text-white/90" aria-current={current(s.href)}>{s.name}</a></li>)}
+            </ul>
+          </details>
+          {NAV.map((n) => <a href={n.href} class="block border-b border-navy-700 py-4 text-h4 font-semibold text-white" aria-current={current(n.href)}>{n.label}</a>)}
+        </nav>
+        <div class="container-page grid gap-3 pb-8">
+          <Button href="/contact" size="lg">Request a quote</Button>
+          <Button href={CLIENT_LOGIN} rel="nofollow" variant="secondary" size="lg">Client login</Button>
+        </div>
+      </div>
+    </details>
+  </div>
+</header>

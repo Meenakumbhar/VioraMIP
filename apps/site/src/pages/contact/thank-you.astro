@@ -1,0 +1,20 @@
+---
+import PageLayout from "../../layouts/PageLayout.astro";
+import Button from "../../components/Button.astro";
+import Heading from "../../components/Heading.astro";
+import Icon from "../../components/Icon.astro";
+---
+
+<PageLayout title="Thank You" description="Your enquiry has been received." noindex>
+  <section data-theme="offwhite" class="py-28">
+    <div class="container-narrow text-center">
+      <span class="mx-auto mb-6 grid size-16 place-items-center rounded-full bg-success-50 text-success"><Icon name="check" size={24} /></span>
+      <Heading as="h1" text="Thank you — we've got your enquiry." class="mx-auto" />
+      <p class="mx-auto mt-5 mb-8 max-w-[52ch] text-lead text-subtle">We'll reply within 24 hours with next steps. In the meantime, see how we work.</p>
+      <div class="flex flex-wrap justify-center gap-4">
+        <Button href="/how-we-work">How we work</Button>
+        <Button href="/" variant="secondary">Back to home</Button>
+      </div>
+    </div>
+  </section>
+</PageLayout>

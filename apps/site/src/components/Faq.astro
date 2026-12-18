@@ -1,0 +1,36 @@
+---
+/** FAQ as native <details> (zero JS, keyboard and screen-reader friendly). Emits FAQPage structured data. */
+import Icon from "./Icon.astro";
+import Section from "./Section.astro";
+import SectionHead from "./SectionHead.astro";
+import type { Faq } from "../data/site.ts";
+
+interface Props {
+  items: Faq[];
+  theme?: "white" | "offwhite";
+}
+const { items, theme = "white" } = Astro.props;
+const schema = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: items.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+};
+---
+
+<Section theme={theme} width="narrow">
+  <SectionHead folio="FAQ" title="Questions, answered" />
+  <div class="border-t border-line" data-reveal>
+    {
+      items.map((f) => (
+        <details class="group border-b border-line">
+          <summary class="flex cursor-pointer list-none items-center justify-between gap-6 py-5 text-h4 font-semibold text-heading [&::-webkit-details-marker]:hidden">
+            {f.q}
+            <Icon name="plus" class="text-subtle transition-transform duration-[var(--duration-ui)] group-open:rotate-45" />
+          </summary>
+          <p class="max-w-[64ch] pb-6 text-body">{f.a}</p>
+        </details>
+      ))
+    }
+  </div>
+  <script type="application/ld+json" set:html={JSON.stringify(schema)} is:inline />
+</Section>

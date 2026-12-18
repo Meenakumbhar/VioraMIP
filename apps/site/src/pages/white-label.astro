@@ -1,0 +1,105 @@
+---
+import PageLayout from "../layouts/PageLayout.astro";
+import Button from "../components/Button.astro";
+import Card from "../components/Card.astro";
+import Checklist from "../components/Checklist.astro";
+import Chip from "../components/Chip.astro";
+import CtaBand from "../components/CtaBand.astro";
+import Faq from "../components/Faq.astro";
+import Heading from "../components/Heading.astro";
+import PageHero from "../components/PageHero.astro";
+import Section from "../components/Section.astro";
+import SectionHead from "../components/SectionHead.astro";
+import ServiceImage from "../components/ServiceImage.astro";
+import { SERVICES, WHITE_LABEL, WHITE_LABEL_AUDIENCES } from "../data/site.ts";
+
+const PILLARS = [
+  { name: "Confidential", text: "An NDA is available for every engagement, and no Viora branding appears on any file." },
+  { name: "Your brand", text: "Work delivered to your service standards, templates and brand guidelines." },
+  { name: "Your client relationship", text: "You stay the face to your customer — we stay behind you." },
+];
+const PARTNER_MODELS = [
+  { name: "Overflow", text: "Extra capacity for peaks, staff absence, special editions and urgent workloads." },
+  { name: "Recurring", text: "Monthly design support for regular titles and ongoing requirements." },
+  { name: "Dedicated", text: "An ongoing arrangement scoped to your volume, workflow and service standards." },
+];
+const FAQ = [
+  { q: "Will our customers ever see Viora's name?", a: "No. White-label work carries your brand, not ours, and is delivered to you to present as part of your own service." },
+  { q: "Can you sign our NDA?", a: "Yes. An NDA is available for every engagement, and we can work with yours." },
+  { q: "Who owns the final files?", a: "File ownership and handover are agreed in the scope before work begins. Terms and conditions will be published here shortly." },
+  { q: "How do we communicate day to day?", a: "Through email, shared cloud folders, video calls, messaging and your agreed project tools — scheduled around your time zone." },
+];
+---
+
+<PageLayout title="White-Label Design & Outsourcing" description="White-label design and creative production for agencies, publishers and printers. Your brand in front, our creative team behind it — confidential, flexible and scalable.">
+  <PageHero
+    folio="G — White-label design & outsourcing"
+    title="Your brand in front. Our creative team behind it."
+    lead="Discreet, dependable production capacity that you present to your customers as part of your own service."
+    crumbs={[{ href: "/", label: "Home" }, { label: "White-label" }]}
+  >
+    <Button slot="ctas" href="/contact" size="lg">Request a quote</Button>
+    <Card slot="visual">
+      <Heading as="h2" size="h4" text="Why partners choose us" class="mb-4" />
+      <Checklist items={["No need to recruit for every peak", "Overflow, recurring or dedicated capacity", "Works in your templates and standards", "NDA available · reply within 24 hours"]} />
+    </Card>
+  </PageHero>
+
+  <Section theme="white">
+    <SectionHead folio="How white-label works" title="Invisible by design" />
+    <div class="grid gap-10 md:grid-cols-3" data-reveal>
+      {
+        PILLARS.map((p, i) => (
+          <div class="border-t-2 border-navy pt-6">
+            <p class="text-h3 font-bold text-blue">0{i + 1}</p>
+            <Heading as="h3" text={p.name} class="mt-3" />
+            <p class="mt-2.5 text-subtle">{p.text}</p>
+          </div>
+        ))
+      }
+    </div>
+  </Section>
+
+  <Section theme="offwhite">
+    <SectionHead folio="Who we support" title="Partners we work behind" />
+    <ol class="border-t-2 border-navy" data-reveal>
+      {
+        WHITE_LABEL_AUDIENCES.map((a, i) => (
+          <li class="grid gap-2 border-b border-line py-6 md:grid-cols-[5rem_1fr_1fr] md:items-center md:gap-6">
+            <span class="text-h3 font-bold text-blue">0{i + 1}</span>
+            <Heading as="h3" text={a.name} />
+            <p class="text-subtle">{a.text}</p>
+          </li>
+        ))
+      }
+    </ol>
+  </Section>
+
+  <Section theme="white">
+    <div class="grid items-center gap-12 lg:grid-cols-12" data-reveal>
+      <div class="lg:col-span-6">
+        <SectionHead folio="What we produce under your brand" title="Every service, white-labelled" class="mb-8!" />
+        <Checklist items={WHITE_LABEL.deliverables} />
+        <div class="mt-8 flex flex-wrap gap-2.5">{SERVICES.map((s) => <a href={s.href}><Chip class="hover:border-input-border">{s.short}</Chip></a>)}</div>
+      </div>
+      <ServiceImage service="G" height={360} class="lg:col-span-6" />
+    </div>
+  </Section>
+
+  <Section theme="offwhite">
+    <SectionHead folio="Partner models" title="Capacity that matches your workload" />
+    <div class="grid gap-5 md:grid-cols-3" data-reveal>
+      {
+        PARTNER_MODELS.map((m) => (
+          <Card>
+            <Heading as="h3" text={m.name} />
+            <p class="mt-2.5 text-small text-subtle">{m.text}</p>
+          </Card>
+        ))
+      }
+    </div>
+  </Section>
+
+  <Faq items={FAQ} />
+  <CtaBand />
+</PageLayout>

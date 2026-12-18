@@ -1,0 +1,36 @@
+---
+/** Icons come from one cached SVG sprite (/icons.svg). Decorative by default. */
+export type IconName =
+  | "arrow-right"
+  | "check"
+  | "chevron-down"
+  | "menu"
+  | "close"
+  | "plus"
+  | "mail"
+  | "clock"
+  | "shield"
+  | "globe";
+
+interface Props {
+  name: IconName;
+  size?: 16 | 20 | 24;
+  /** Give a label only when the icon carries meaning on its own. */
+  label?: string;
+  class?: string;
+}
+
+const { name, size = 20, label, class: extra } = Astro.props;
+---
+
+<svg
+  width={size}
+  height={size}
+  class:list={["shrink-0", extra]}
+  aria-hidden={label ? undefined : "true"}
+  role={label ? "img" : undefined}
+  aria-label={label}
+  focusable="false"
+>
+  <use href={`/icons.svg#${name}`} />
+</svg>

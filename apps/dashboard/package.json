@@ -1,0 +1,32 @@
+{
+  "name": "@viora/dashboard",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Client & studio app — dashboard.vioramemoriesinprints.com. Vite + React SPA, noindex.",
+  "scripts": {
+    "dev": "vite --port 5173",
+    "build": "vite build",
+    "preview": "vite preview --port 5173",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@fontsource-variable/open-sans": "^5.3.1",
+    "@tanstack/react-query": "^5.108.8",
+    "@tanstack/react-router": "^1.171.0",
+    "@viora/contracts": "workspace:*",
+    "@viora/tokens": "workspace:*",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.4"
+  }
+}

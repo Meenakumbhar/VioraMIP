@@ -1,0 +1,20 @@
+---
+import PageLayout from "../layouts/PageLayout.astro";
+import Button from "../components/Button.astro";
+import Heading from "../components/Heading.astro";
+---
+
+<PageLayout title="Page Not Found" description="This page could not be found." noindex>
+  <section data-theme="white" class="py-28">
+    <div class="container-narrow text-center">
+      <p class="text-[7rem] leading-none font-bold text-rule" aria-hidden="true">404</p>
+      <Heading as="h1" size="h2" text="This page didn't make the edition." class="mx-auto mt-4" />
+      <p class="mt-4 mb-8 text-subtle">The page may have moved. Try one of these instead.</p>
+      <div class="flex flex-wrap justify-center gap-4">
+        <Button href="/">Home</Button>
+        <Button href="/services" variant="secondary">Services</Button>
+        <Button href="/contact" variant="secondary">Contact</Button>
+      </div>
+    </div>
+  </section>
+</PageLayout>

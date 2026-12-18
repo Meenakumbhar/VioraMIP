@@ -1,0 +1,10 @@
+@import "tailwindcss";
+@import "@fontsource-variable/open-sans/wght.css";
+@import "@viora/tokens/tokens.css";
+@import "@viora/tokens/motion.css";
+
+/* Dashboard canvas: off-white app background, white panels (denser than the public site). */
+body {
+  background: var(--color-offwhite);
+  color: var(--color-charcoal);
+}

@@ -1,0 +1,143 @@
+---
+/** Request a quote (blueprint 04 P7). Fields mirror EnquiryRequest in @viora/contracts. */
+import PageLayout from "../layouts/PageLayout.astro";
+import Button from "../components/Button.astro";
+import Checklist from "../components/Checklist.astro";
+import ChoiceCard from "../components/ChoiceCard.astro";
+import Field from "../components/Field.astro";
+import Folio from "../components/Folio.astro";
+import Heading from "../components/Heading.astro";
+import { ALL_SERVICES, EMAIL } from "../data/site.ts";
+
+const ORG_TYPES = [
+  ["newspaper_publisher", "Newspaper publisher"],
+  ["magazine_publisher", "Magazine publisher"],
+  ["commercial_printer", "Commercial printer"],
+  ["book_specialist_publisher", "Book / specialist publisher"],
+  ["agency", "Agency"],
+  ["corporate_in_house", "Corporate / in-house team"],
+  ["funeral_memorial", "Funeral / memorial provider"],
+  ["brand_organisation", "Brand / organisation"],
+  ["other", "Other"],
+] as const;
+const SERVICE_VALUES = ["publication_design", "creative_design", "print_marketing", "digital_design", "branding_corporate", "specialist_stationery", "white_label"] as const;
+const ENGAGEMENTS = [
+  ["project", "Project", "A defined assignment"],
+  ["monthly", "Monthly", "Recurring capacity"],
+  ["overflow_urgent", "Overflow / urgent", "Peaks and deadlines"],
+  ["dedicated_white_label", "Dedicated / white-label", "Ongoing partnership"],
+  ["not_sure", "Not sure yet", "We'll help you choose"],
+] as const;
+const VOLUMES = [
+  { value: "one_off", label: "One-off" },
+  { value: "weekly", label: "Weekly" },
+  { value: "monthly", label: "Monthly" },
+  { value: "ongoing_high_volume", label: "Ongoing, high volume" },
+];
+
+// Every ISO 3166 country Intl knows, by name (built once at build time; no runtime cost).
+const names = new Intl.DisplayNames(["en-GB"], { type: "region" });
+const NOT_COUNTRIES = new Set(["EU", "EZ", "UN", "QO", "XA", "XB", "ZZ"]);
+const COUNTRIES = Array.from({ length: 26 * 26 }, (_, i) => String.fromCharCode(65 + Math.floor(i / 26), 65 + (i % 26)))
+  .filter((c) => !NOT_COUNTRIES.has(c) && names.of(c) !== c)
+  .map((c) => ({ value: c, label: names.of(c)! }))
+  .sort((a, b) => a.label.localeCompare(b.label));
+
+const legend = "mb-4 text-h4 font-semibold text-heading";
+const NEXT = [
+  ["We reply within 24 hours", "A real person reviews every enquiry."],
+  ["Short discovery call", "Formats, volume, workflow and deadlines."],
+  ["Scope & quote", "Clear deliverables, turnaround and revisions."],
+];
+---
+
+<PageLayout title="Request a Quote" description="Tell us about your design requirements. We reply within 24 hours with next steps — NDA available.">
+  <section data-theme="offwhite" class="pt-14 pb-12 lg:pt-20">
+    <div class="container-page">
+      <Folio>Request a quote</Folio>
+      <Heading as="h1" text="Tell us about your design requirements." />
+      <p class="mt-5 max-w-[56ch] text-lead text-subtle">Takes about 3 minutes. The more you share, the more precise our scope.</p>
+    </div>
+  </section>
+
+  <section data-theme="offwhite" class="pb-24">
+    <div class="container-page grid items-start gap-8 lg:grid-cols-12">
+      <form id="enquiry" class="grid gap-10 rounded-md border border-line bg-white p-6 md:p-10 lg:col-span-7" data-theme="white">
+        <fieldset>
+          <legend class={legend}>About you</legend>
+          <div class="grid gap-5 md:grid-cols-2">
+            <Field name="name" label="Full name" required autocomplete="name" minlength="2" maxlength="120" />
+            <Field name="email" label="Work email" type="email" required autocomplete="email" maxlength="254" />
+            <Field name="company" label="Company" required autocomplete="organization" minlength="2" maxlength="160" />
+            <Field name="country" label="Country" type="select" required options={COUNTRIES} placeholder="Select country" autocomplete="country" />
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend class={legend}>Your organisation <span aria-hidden="true">*</span></legend>
+          <div class="grid gap-2.5 sm:grid-cols-2 md:grid-cols-3">
+            {ORG_TYPES.map(([v, l]) => <ChoiceCard name="organisationType" value={v} label={l} required />)}
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend class={legend}>What do you need? <span aria-hidden="true">*</span></legend>
+          <div class="grid gap-2.5 md:grid-cols-2">
+            {ALL_SERVICES.map((s, i) => <ChoiceCard type="checkbox" name="services" value={SERVICE_VALUES[i]!} label={s.name} />)}
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend class={legend}>How would you like to work? <span aria-hidden="true">*</span></legend>
+          <div class="grid gap-2.5 sm:grid-cols-2 md:grid-cols-3">
+            {ENGAGEMENTS.map(([v, l, d]) => <ChoiceCard name="engagement" value={v} label={l} description={d} required checked={v === "not_sure"} />)}
+          </div>
+        </fieldset>
+
+        <div class="grid gap-5 md:grid-cols-2">
+          <Field name="volume" label="Volume / frequency" type="select" options={VOLUMES} />
+          <Field name="deadline" label="Ideal start or deadline" type="date" />
+          <Field name="brief" label="Tell us about the work" type="textarea" required minlength="20" maxlength="5000" placeholder="Publication or project, formats, page count or quantity, current workflow…" class="md:col-span-2" />
+          <Field name="filesUrl" label="Link to files" type="url" pattern="https://.*" hint="Optional — a shared folder link (https://). Uploads happen later in your client portal." class="md:col-span-2" />
+        </div>
+
+        <!-- Honeypot: hidden from people and assistive tech; bots fill it in. -->
+        <div class="hidden" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off" /></label></div>
+
+        <label class="flex items-start gap-3 text-small text-body">
+          <input type="checkbox" name="consent" required class="mt-0.5 size-4 shrink-0 accent-blue" />
+          <span>I agree to be contacted about this enquiry. See our <a href="/legal/privacy" class="font-semibold text-link underline underline-offset-4">privacy policy</a>. *</span>
+        </label>
+
+        <div class="flex flex-wrap items-center gap-4">
+          <Button type="submit" size="lg">Send enquiry</Button>
+          <p data-status class="text-small font-semibold text-heading" role="status" aria-live="polite">We reply within 24 hours.</p>
+        </div>
+      </form>
+
+      <aside data-theme="navy" class="rounded-md p-8 max-lg:order-first lg:sticky lg:top-24 lg:col-span-5" aria-label="What happens next">
+        <Folio>What happens next</Folio>
+        <ol class="grid gap-6">
+          {
+            NEXT.map(([t, d], i) => (
+              <li class="flex gap-4">
+                <span class="text-h3 leading-none font-bold text-white">{i + 1}</span>
+                <div>
+                  <p class="text-h4 font-semibold text-white">{t}</p>
+                  <p class="mt-1 text-small text-subtle">{d}</p>
+                </div>
+              </li>
+            ))
+          }
+        </ol>
+        <hr class="my-7 border-navy-700" />
+        <Checklist items={["NDA available", "No obligation"]} class="text-small" />
+        <p class="mt-6 text-small text-subtle">Prefer email?<br /><a href={`mailto:${EMAIL}`} class="font-semibold text-white underline-offset-4 hover:underline">{EMAIL}</a></p>
+      </aside>
+    </div>
+  </section>
+</PageLayout>
+
+<script>
+  import "../scripts/enquiry-form.ts";
+</script>

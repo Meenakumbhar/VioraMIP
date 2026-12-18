@@ -1,0 +1,24 @@
+---
+/**
+ * Full-bleed section with a theme (white | offwhite | navy). Children use semantic colours
+ * (text-heading, text-body, bg-card, border-line…) so they adapt automatically.
+ */
+interface Props {
+  theme?: "white" | "offwhite" | "navy";
+  pad?: "default" | "sm" | "none";
+  width?: "page" | "narrow" | "full";
+  id?: string;
+  labelledby?: string;
+  class?: string;
+}
+
+const { theme = "white", pad = "default", width = "page", id, labelledby, class: extra } = Astro.props;
+const pads = { default: "py-[var(--section-pad)]", sm: "py-16", none: "" };
+const widths = { page: "container-page", narrow: "container-narrow", full: "" };
+---
+
+<section data-theme={theme} id={id} aria-labelledby={labelledby} class:list={[pads[pad], extra]}>
+  <div class={widths[width]}>
+    <slot />
+  </div>
+</section>

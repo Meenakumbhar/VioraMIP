@@ -1,0 +1,17 @@
+{
+  "name": "@viora/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "API contracts (Zod schemas + TS types) shared by the site, dashboard, mocks and the future backend. Spec: docs/blueprint/07-api-contracts-draft.md",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {}
+}

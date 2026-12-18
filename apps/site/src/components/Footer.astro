@@ -1,0 +1,64 @@
+---
+import Button from "./Button.astro";
+import Logo from "./Logo.astro";
+import { ALL_SERVICES, CLIENT_LOGIN, COMPANY, EMAIL } from "../data/site.ts";
+
+const cols = [
+  { title: "Services", links: ALL_SERVICES.map((s) => ({ href: s.href, label: s.short })) },
+  {
+    title: "Company",
+    links: [
+      { href: "/about", label: "About" },
+      { href: "/how-we-work", label: "How we work" },
+      { href: "/industries", label: "Industries" },
+      { href: "/white-label", label: "White-label" },
+    ],
+  },
+];
+const linkCls = "text-small text-muted-on-navy hover:text-white hover:underline underline-offset-4";
+---
+
+<footer data-theme="navy" class="pt-20 pb-10">
+  <div class="container-page">
+    <div class="grid gap-12 lg:grid-cols-12">
+      <div class="lg:col-span-4">
+        <Logo />
+        <p class="mt-5 max-w-[34ch] text-small text-subtle">Global creative design and white-label production partner for publishers, printers, agencies and brands.</p>
+        <div class="mt-6 flex flex-wrap gap-3">
+          <Button href="/contact" size="sm">Request a quote</Button>
+          <Button href={CLIENT_LOGIN} rel="nofollow" variant="secondary" size="sm">Client login</Button>
+        </div>
+      </div>
+      {
+        cols.map((c, i) => (
+          <nav aria-label={c.title} class:list={[i === 0 ? "lg:col-span-3" : "lg:col-span-2"]}>
+            <h2 class="text-folio font-semibold text-white uppercase">{c.title}</h2>
+            <ul class="mt-4 grid gap-2.5">
+              {c.links.map((l) => (
+                <li>
+                  <a href={l.href} class={linkCls}>{l.label}</a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ))
+      }
+      <div class="lg:col-span-3">
+        <h2 class="text-folio font-semibold text-white uppercase">Contact</h2>
+        <ul class="mt-4 grid gap-2.5 text-small text-muted-on-navy">
+          <li><a href={`mailto:${EMAIL}`} class={linkCls}>{EMAIL}</a></li>
+          <li>Reply within 24 hours · NDA available</li>
+          <li>India-based hub serving North America, the UK &amp; Ireland, Europe, Asia-Pacific and the Middle East</li>
+        </ul>
+      </div>
+    </div>
+    <div class="mt-16 flex flex-col gap-3 border-t border-navy-700 pt-6 text-small text-muted-on-navy sm:flex-row sm:justify-between">
+      <p>© {new Date().getFullYear()} {COMPANY}</p>
+      <nav aria-label="Legal" class="flex gap-5">
+        <a href="/legal/privacy" class={linkCls}>Privacy</a>
+        <a href="/legal/terms" class={linkCls}>Terms</a>
+        <a href="/legal/cookies" class={linkCls}>Cookies</a>
+      </nav>
+    </div>
+  </div>
+</footer>

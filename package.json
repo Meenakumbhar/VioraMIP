@@ -1,0 +1,29 @@
+{
+  "name": "viora-web",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.30.1",
+  "engines": {
+    "node": ">=24.22"
+  },
+  "scripts": {
+    "dev:site": "pnpm --filter @viora/site dev",
+    "dev:dashboard": "pnpm --filter @viora/dashboard dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "check:isolation": "node scripts/check-isolation.mjs",
+    "ci": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm check:isolation",
+    "mockups": "python docs/mockups/build.py"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2"
+  }
+}

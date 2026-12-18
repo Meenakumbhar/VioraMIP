@@ -1,0 +1,12 @@
+{
+  "name": "@viora/tokens",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Viora design tokens (colour, type, spacing, motion) as CSS for Tailwind v4. Shared by the public site and the dashboard.",
+  "exports": {
+    "./tokens.css": "./tokens.css",
+    "./motion.css": "./motion.css"
+  },
+  "files": ["tokens.css", "motion.css"]
+}

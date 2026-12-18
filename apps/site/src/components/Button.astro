@@ -1,0 +1,47 @@
+---
+/**
+ * Pill button / link. Primary = Accent Blue with white text (4.5:1; hover darkens to 5.8:1).
+ * Renders <a> when href is given, otherwise <button>.
+ */
+import Icon from "./Icon.astro";
+
+interface Props {
+  href?: string;
+  variant?: "primary" | "secondary" | "ghost";
+  size?: "sm" | "md" | "lg";
+  arrow?: boolean;
+  type?: "button" | "submit";
+  rel?: string;
+  class?: string;
+}
+
+const { href, variant = "primary", size = "md", arrow = false, type = "button", rel, class: extra } = Astro.props;
+
+const base =
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap font-semibold transition-colors duration-[var(--duration-micro)] disabled:opacity-50 disabled:pointer-events-none";
+const variants = {
+  primary: "rounded-pill bg-blue text-white hover:bg-blue-hover",
+  secondary: "rounded-pill border-[1.5px] border-subtle text-heading hover:border-heading",
+  ghost: "text-link underline-offset-4 hover:underline",
+};
+const sizes = {
+  sm: variant === "ghost" ? "text-small" : "h-10 px-[18px] text-small",
+  md: variant === "ghost" ? "text-[0.9375rem]" : "h-12 px-6 text-[0.9375rem]",
+  lg: variant === "ghost" ? "text-body" : "h-14 px-7 text-body",
+};
+const cls = [base, variants[variant], sizes[size], extra];
+---
+
+{
+  href ? (
+    <a href={href} rel={rel} class:list={cls}>
+      <slot />
+      {arrow && <Icon name="arrow-right" size={16} class="arrow-nudge" />}
+    </a>
+  ) : (
+    <button type={type} class:list={cls}>
+      <slot />
+      {arrow && <Icon name="arrow-right" size={16} class="arrow-nudge" />}
+    </button>
+  )
+}

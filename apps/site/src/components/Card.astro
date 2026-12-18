@@ -1,0 +1,14 @@
+---
+/** Flat editorial card with a hairline border. `lift` adds the hover lift (transform + shadow opacity only). */
+interface Props {
+  lift?: boolean;
+  pad?: "default" | "media";
+  class?: string;
+}
+const { lift = false, pad = "default", class: extra } = Astro.props;
+const pads = { default: "p-5 md:p-8", media: "p-3 pb-6 md:p-4 md:pb-7" };
+---
+
+<div class:list={["rounded-md border border-line bg-card", pads[pad], lift && "lift", extra]}>
+  <slot />
+</div>

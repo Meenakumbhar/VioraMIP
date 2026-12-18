@@ -1,0 +1,72 @@
+/*
+ * Motion budget (docs/blueprint/06-performance-plan.md):
+ * - only transform + opacity move things; colour transitions on hover/focus only
+ * - nothing above the fold animates on load
+ * - prefers-reduced-motion removes all movement
+ */
+
+/* Scroll reveal: below-the-fold only. Content stays visible without JS:
+   the hidden state applies only once the reveal script has added .js-reveal to <html>. */
+.js-reveal [data-reveal]:not(.is-revealed) {
+  opacity: 0;
+  transform: translateY(16px);
+}
+[data-reveal] {
+  transition:
+    opacity var(--duration-reveal) var(--ease-out),
+    transform var(--duration-reveal) var(--ease-out);
+}
+
+/* Hover arrow nudge (links and buttons with a trailing arrow) */
+.arrow-nudge {
+  display: inline-block;
+  transition: transform var(--duration-micro) var(--ease-out);
+}
+:is(a, button):is(:hover, :focus-visible) .arrow-nudge {
+  transform: translateX(3px);
+}
+
+/* Card lift: the shadow fades in via a pseudo-element's opacity, never by animating box-shadow */
+.lift {
+  position: relative;
+  transition: transform var(--duration-ui) var(--ease-out);
+}
+.lift::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--shadow-2);
+  opacity: 0;
+  transition: opacity var(--duration-ui) var(--ease-out);
+  pointer-events: none;
+}
+.lift:hover {
+  transform: translateY(-2px);
+}
+.lift:hover::after {
+  opacity: 1;
+}
+
+/* Native cross-document view transitions (CSS only, zero JS) */
+@view-transition {
+  navigation: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .js-reveal [data-reveal]:not(.is-revealed) {
+    opacity: 1;
+    transform: none;
+  }
+  @view-transition {
+    navigation: none;
+  }
+}

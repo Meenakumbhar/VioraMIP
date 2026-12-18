@@ -1,0 +1,14 @@
+---
+/** chip = audience/category pill · tag = small uppercase label (e.g. "Our specialism") */
+interface Props {
+  variant?: "chip" | "tag";
+  class?: string;
+}
+const { variant = "chip", class: extra } = Astro.props;
+const styles = {
+  chip: "h-8 rounded-pill border border-line bg-card px-3 text-small font-semibold text-body",
+  tag: "rounded-sm bg-navy px-2 py-1 text-folio font-semibold uppercase text-white",
+};
+---
+
+<span class:list={["inline-flex items-center", styles[variant], extra]}><slot /></span>

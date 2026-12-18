@@ -1,0 +1,27 @@
+---
+/**
+ * Every heading goes through here so Title Case and the type scale are guaranteed.
+ * `as` is the semantic level; `size` is the visual style (they can differ).
+ */
+import { titleCase } from "../lib/title-case.ts";
+
+interface Props {
+  text: string;
+  as?: "h1" | "h2" | "h3" | "h4";
+  size?: "display" | "h1" | "h2" | "h3" | "h4";
+  class?: string;
+  id?: string;
+}
+
+const { text, as = "h2", size = as, class: extra, id } = Astro.props;
+const Tag = as;
+const styles = {
+  display: "text-display font-bold max-w-[18ch]",
+  h1: "text-h1 font-bold max-w-[20ch]",
+  h2: "text-h2 font-bold max-w-[24ch]",
+  h3: "text-h3 font-semibold",
+  h4: "text-h4 font-semibold",
+};
+---
+
+<Tag id={id} class:list={["text-heading text-balance", styles[size], extra]}>{titleCase(text)}</Tag>

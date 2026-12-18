@@ -1,0 +1,26 @@
+---
+/** Every public page: base document + header + <main> + footer + the (below-the-fold) reveal script. */
+import BaseLayout from "./BaseLayout.astro";
+import Header from "../components/Header.astro";
+import Footer from "../components/Footer.astro";
+
+interface Props {
+  title: string;
+  description: string;
+  noindex?: boolean;
+}
+const props = Astro.props;
+---
+
+<BaseLayout {...props}>
+  <slot name="head" slot="head" />
+  <Header />
+  <main id="main">
+    <slot />
+  </main>
+  <Footer />
+</BaseLayout>
+
+<script>
+  import "../scripts/reveal.ts";
+</script>

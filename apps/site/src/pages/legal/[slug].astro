@@ -1,0 +1,34 @@
+---
+/**
+ * Legal pages. PLACEHOLDER: Viora will supply the text (blueprint 08). Kept noindex until real text is in place.
+ */
+import type { GetStaticPaths } from "astro";
+import PageLayout from "../../layouts/PageLayout.astro";
+import Heading from "../../components/Heading.astro";
+import { COMPANY, EMAIL } from "../../data/site.ts";
+
+const PAGES = {
+  privacy: "Privacy policy",
+  terms: "Website terms",
+  cookies: "Cookie statement",
+};
+// getStaticPaths runs in isolation: it cannot read PAGES above.
+export const getStaticPaths = (() => ["privacy", "terms", "cookies"].map((slug) => ({ params: { slug } }))) satisfies GetStaticPaths;
+const title = PAGES[Astro.params.slug as keyof typeof PAGES];
+---
+
+<PageLayout title={title} description={`${title} for ${COMPANY}.`} noindex>
+  <section data-theme="white" class="py-20">
+    <div class="container-narrow">
+      <Heading as="h1" text={title} />
+      <div class="mt-8 rounded-md border border-warning/40 bg-warning-50 p-5 text-small text-charcoal">
+        This page is being finalised and will be published shortly. Questions in the meantime: <a href={`mailto:${EMAIL}`} class="font-semibold text-link underline">{EMAIL}</a>.
+      </div>
+      {
+        Astro.params.slug === "cookies" && (
+          <p class="mt-8 text-body">This website does not use advertising or tracking cookies.</p>
+        )
+      }
+    </div>
+  </section>
+</PageLayout>

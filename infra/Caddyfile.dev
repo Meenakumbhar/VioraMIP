@@ -1,0 +1,19 @@
+# Local hostname routing — mirrors production so host-based bugs show up early.
+# *.localhost resolves to your machine in modern browsers (no hosts-file edits).
+#   1. pnpm dev:site        (Astro on :4321)
+#   2. pnpm dev:dashboard   (Vite  on :5173)
+#   3. caddy run --config infra/Caddyfile.dev
+# Then open http://site.localhost:8080 and http://dashboard.localhost:8080
+{
+	auto_https off
+	admin off
+}
+
+http://site.localhost:8080 {
+	reverse_proxy localhost:4321
+}
+
+http://dashboard.localhost:8080 {
+	header X-Robots-Tag "noindex, nofollow"
+	reverse_proxy localhost:5173
+}

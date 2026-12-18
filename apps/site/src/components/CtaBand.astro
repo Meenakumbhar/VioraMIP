@@ -1,0 +1,27 @@
+---
+import Button from "./Button.astro";
+import Card from "./Card.astro";
+import Checklist from "./Checklist.astro";
+import Folio from "./Folio.astro";
+import Heading from "./Heading.astro";
+import Section from "./Section.astro";
+import { EMAIL } from "../data/site.ts";
+---
+
+<Section theme="navy">
+  <div class="grid items-center gap-12 lg:grid-cols-12" data-reveal>
+    <div class="lg:col-span-7">
+      <Folio>Partner with us</Folio>
+      <Heading text="More creative capacity. Less operational pressure." />
+      <p class="mt-5 mb-8 max-w-[52ch] text-lead text-subtle">Tell us about your publication, campaign or workload. We'll come back with a clear scope and quote.</p>
+      <div class="flex flex-wrap items-center gap-x-5 gap-y-3">
+        <Button href="/contact" size="lg">Request a quote</Button>
+        <span class="text-small text-subtle">or email <a href={`mailto:${EMAIL}`} class="font-semibold text-link underline-offset-4 hover:underline">{EMAIL}</a></span>
+      </div>
+    </div>
+    <Card class="lg:col-span-5">
+      <Heading as="h3" size="h4" text="What to expect" class="mb-4" />
+      <Checklist items={["Reply within 24 hours", "NDA available for every engagement", "Scope, turnaround and revisions agreed up front", "Collaboration across your time zone"]} />
+    </Card>
+  </div>
+</Section>

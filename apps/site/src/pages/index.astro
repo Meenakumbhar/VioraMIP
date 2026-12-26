@@ -1,22 +1,18 @@
 ---
 import PageLayout from "../layouts/PageLayout.astro";
 import Button from "../components/Button.astro";
-import Card from "../components/Card.astro";
-import Checklist from "../components/Checklist.astro";
+import Icon from "../components/Icon.astro";
 import Chip from "../components/Chip.astro";
 import CtaBand from "../components/CtaBand.astro";
 import Faq from "../components/Faq.astro";
 import Folio from "../components/Folio.astro";
 import Heading from "../components/Heading.astro";
-import HeroCollage from "../components/HeroCollage.astro";
-import PageHero from "../components/PageHero.astro";
 import Section from "../components/Section.astro";
 import SectionHead from "../components/SectionHead.astro";
 import ServiceCard from "../components/ServiceCard.astro";
 import ServiceImage from "../components/ServiceImage.astro";
 import Tbc from "../components/Tbc.astro";
-import Timeline from "../components/Timeline.astro";
-import { CORE_LINE, HOME_FAQ, INDUSTRIES, PILLARS, REGIONS, WHITE_LABEL, WHITE_LABEL_AUDIENCES } from "../data/site.ts";
+import { HOME_FAQ, INDUSTRIES, WHITE_LABEL, WHITE_LABEL_AUDIENCES } from "../data/site.ts";
 
 const bento = [
   { k: "A", cls: "lg:col-span-7", wide: true },
@@ -35,23 +31,37 @@ const facts = [
 ---
 
 <PageLayout title="Home" description="A global creative design partner for publishers, printers, agencies and businesses — publication design, print artwork, digital campaigns and white-label design support.">
-  <PageHero
-    display
-    folio="Global creative design partner"
-    title="Creative design support that moves your business forward."
-    highlight="moves your business forward"
-    lead="A global creative design partner for publishers, printers, agencies and businesses. From publications and print artwork to digital campaigns and white-label design support, we help your team deliver more without adding to its workload."
-  >
-    <ul class="mt-9 flex flex-wrap gap-x-6 gap-y-2 text-small text-subtle">
-      <li>✓ <Tbc>Reply within 24 hours</Tbc></li>
-      <li>✓ <Tbc>NDA available</Tbc></li>
-      <li>✓ Your brand, not ours</li>
-    </ul>
-    <HeroCollage slot="visual" />
-  </PageHero>
+  <section data-theme="offwhite" class="overflow-hidden pt-16 lg:pt-24" aria-labelledby="home-title">
+    <div class="container-page text-center">
+      <div class="hero-fade flex justify-center"><Folio>Global creative design partner</Folio></div>
+      <div class="hero-rise" style="--d: 60ms">
+        <Heading as="h1" id="home-title" size="display" text="Creative design support that moves your business forward" class="mx-auto max-w-none! text-balance text-[clamp(2rem,0.9rem+3.5vw,4.25rem)]! leading-[1.05]! font-normal! uppercase tracking-[-0.03em]!" />
+      </div>
+      <p class="hero-fade mx-auto mt-8 max-w-[48ch] text-body text-subtle" style="--d: 220ms">A global creative design partner for publishers, printers, agencies and businesses. From publications and print artwork to digital campaigns and white-label design support, we help your team deliver more without adding to its workload.</p>
+      <div class="hero-fade mt-9 flex flex-wrap justify-center gap-4" style="--d: 340ms">
+        <Button href="/contact" size="lg" class="bg-navy! hover:bg-navy-700!">Discuss a project</Button>
+        <Button href="/services" variant="secondary" size="lg" arrow>Explore services</Button>
+      </div>
+      <ul class="hero-fade mt-7 flex flex-wrap justify-center gap-x-6 gap-y-2 text-small text-subtle" style="--d: 420ms">
+        <li>✓ <Tbc>Reply within 24 hours</Tbc></li>
+        <li>✓ <Tbc>NDA available</Tbc></li>
+      </ul>
+    </div>
+    <div class="hero-fade mx-auto mt-16 grid gap-4 px-4 pb-16 sm:px-8 lg:mt-20 lg:grid-cols-[1.4fr_1fr_1.08fr_1.1fr] lg:grid-rows-[340px_280px] max-lg:grid-cols-2" style="--d: 480ms">
+      <ServiceImage service="A" n={1} height={340} scaleHeight={280} priority class="max-lg:h-[220px]! max-lg:text-[9px]!" />
+      <ServiceImage service="F" n={2} height={636} scaleHeight={270} class="lg:row-span-2 max-lg:h-[220px]! max-lg:text-[11px]!" />
+      <ServiceImage service="B" n={3} height={340} class="max-lg:h-[220px]! max-lg:text-[11px]!" />
+      <ServiceImage service="C" n={4} height={340} scaleHeight={290} class="max-lg:h-[220px]! max-lg:text-[11px]!" />
+      <ServiceImage service="G" n={5} height={280} class="max-lg:h-[220px]! max-lg:text-[11px]!" />
+      <div class="grid gap-4 lg:col-span-2 lg:grid-cols-[1fr_1.5fr] max-lg:contents">
+        <ServiceImage service="E" n={6} height={280} class="max-lg:h-[220px]! max-lg:text-[11px]!" />
+        <ServiceImage service="D" n={7} height={280} class="max-lg:col-span-2 max-lg:h-[220px]! max-lg:text-[11px]!" />
+      </div>
+    </div>
+  </section>
 
-  <section data-theme="navy" class="pb-14" aria-label="Who we support">
-    <div class="container-page flex items-center gap-2.5 border-t border-navy-700 pt-7">
+  <section data-theme="offwhite" class="pb-14" aria-label="Who we support">
+    <div class="container-page"><div class="flex flex-col items-start gap-4 border-t border-line pt-7 md:flex-row md:items-center md:gap-2.5">
       <span class="mr-3 shrink-0 text-folio font-semibold text-subtle uppercase">Supporting —</span>
       <div class="marquee min-w-0 flex-1" data-marquee>
         <div class="marquee-track pr-2.5">
@@ -59,11 +69,11 @@ const facts = [
           <span aria-hidden="true">{INDUSTRIES.map((i) => <Chip>{i.name}</Chip>)}</span>
         </div>
       </div>
-    </div>
+    </div></div>
   </section>
 
   <section data-theme="white" aria-label="Viora at a glance" class="pt-[var(--section-pad)]">
-    <div class="container-page grid border-t border-line sm:grid-cols-2 lg:grid-cols-4" data-reveal>
+    <div class="container-page"><div class="grid border-t border-line sm:grid-cols-2 lg:grid-cols-4" data-reveal>
       {
         facts.map((f, i) => (
           <div class:list={["py-8 sm:pr-8", i > 0 && "lg:border-l lg:border-line lg:pl-8", i % 2 === 1 && "sm:border-l sm:border-line sm:pl-8"]}>
@@ -72,101 +82,57 @@ const facts = [
           </div>
         ))
       }
-    </div>
+    </div></div>
   </section>
 
-  <Section theme="white">
-    <SectionHead folio="01 — Why Viora" title={CORE_LINE} />
-    <div class="grid gap-10 md:grid-cols-3" data-reveal>
-      {
-        PILLARS.map((p, i) => (
-          <div class="border-t-2 border-navy pt-6">
-            <p class="text-accent text-h2 leading-none font-bold">0{i + 1}</p>
-            <Heading as="h3" text={p.name} class="mt-4" />
-            <p class="mt-2.5 text-body text-subtle">{p.text}</p>
-          </div>
-        ))
-      }
-    </div>
-  </Section>
-
   <Section theme="offwhite">
-    <SectionHead folio="02 — Services" title="Publication, print and digital design under one roof" link={{ href: "/services", label: "All services" }} />
+    <SectionHead folio="01 — Services" title="Publication, print and digital design under one roof" link={{ href: "/services", label: "All services" }} />
     <div class="grid gap-6 md:grid-cols-2 lg:grid-cols-12" data-reveal>
       {bento.map((b) => <ServiceCard service={b.k} wide={"wide" in b} class={b.cls} />)}
     </div>
   </Section>
 
-  <Section theme="navy" class="glow-navy overflow-hidden">
-    <div class="grid items-center gap-12 lg:grid-cols-12" data-reveal>
-      <div class="lg:col-span-6">
-        <Folio>03 — For newspaper publishers</Folio>
-        <Heading text="Pagination and page layout that meets your press deadlines" highlight="press deadlines" />
-        <p class="mt-5 mb-7 max-w-[52ch] text-lead text-subtle">Recurring daily and weekly titles, supplements and special editions — designed in your templates and delivered as press-ready files.</p>
-        <Checklist items={["Pagination, editorial layout and page amendments", "Display and classified advertisements", "Supplements and special editions", "Final file preparation to your specifications"]} class="mb-9" />
-        <div class="flex flex-wrap gap-4">
-          <Button href="/services/publication-design" size="lg" arrow>Publication design</Button>
-          <Button href="/contact" variant="secondary" size="lg">Discuss a project</Button>
-        </div>
-      </div>
-      <ServiceImage service="A" height={440} class="lg:col-span-6 max-lg:h-[300px]!" />
-    </div>
-  </Section>
-
-  <Section theme="offwhite">
-    <div class="grid items-center gap-12 lg:grid-cols-12" data-reveal>
-      <div class="lg:col-span-6">
-        <Folio>04 — White-label</Folio>
-        <Heading text="Your clients. Your brand. Our creative team." highlight="Our creative team" />
-        <p class="mt-5 mb-7 max-w-[52ch] text-lead text-subtle">Add flexible design capacity without expanding your permanent headcount. Viora works behind the scenes, following your brand standards, templates and agreed processes.</p>
-        <Checklist items={WHITE_LABEL_AUDIENCES.slice(0, 4).map((a) => a.name)} class="mb-9" />
-        <Button href={WHITE_LABEL.href} size="lg" arrow>Explore white-label</Button>
-      </div>
-      <ServiceImage service="G" height={440} class="lg:col-span-6 max-lg:h-[300px]!" />
-    </div>
-  </Section>
-
-  <Section theme="white">
-    <SectionHead folio="05 — Who we support" title="Built around the way your industry works" link={{ href: "/industries", label: "All industries" }} />
-    <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-4" data-reveal>
+  {
+    [
       {
-        INDUSTRIES.slice(0, 4).map((i, n) => (
-          <Card lift class:list={["flex flex-col", n < 2 && "border-navy"]}>
-            {n < 2 && <Chip variant="tag" class="mb-4 self-start">Priority</Chip>}
-            <Heading as="h3" text={i.name} />
-            <p class="mt-2.5 text-small text-subtle">{i.needs}</p>
-          </Card>
-        ))
-      }
-    </div>
-  </Section>
+        theme: "white", id: "np-title", folio: "02 — For newspaper publishers", service: "A" as const, n: 14, flip: false,
+        title: "Pagination and page layout that meets your press deadlines",
+        lead: "Recurring daily and weekly titles, supplements and special editions — designed in your templates and delivered as press-ready files.",
+        items: ["Pagination, editorial layout and page amendments", "Display and classified advertisements", "Supplements and special editions", "Final file preparation to your specifications"],
+        link: { href: "/services/publication-design", label: "Explore publication design" },
+      },
+      {
+        theme: "offwhite", id: "wl-title", folio: "03 — White-label", service: "G" as const, n: 15, flip: true,
+        title: "Your clients. Your brand. Our creative team.",
+        lead: "Extra design capacity for publishers, printers and agencies — delivered under your name, in your templates and to your standards.",
+        items: WHITE_LABEL_AUDIENCES.slice(0, 4).map((a) => a.name),
+        link: { href: WHITE_LABEL.href, label: "Explore white-label" },
+      },
+    ].map((f) => (
+      <section data-theme={f.theme} class="overflow-hidden" aria-labelledby={f.id}>
+        <div class="grid items-stretch lg:grid-cols-2">
+          <ServiceImage service={f.service} n={f.n} height={680} scaleHeight={500} class:list={["rounded-none! lg:h-full! max-lg:h-[320px]! max-lg:text-[14px]!", f.flip && "lg:order-2"]} />
+          <div class:list={["flex flex-col justify-center px-[var(--gutter)] py-[var(--section-pad)]", f.flip ? "lg:pr-20" : "lg:pl-20"]} data-reveal>
+            <Folio>{f.folio}</Folio>
+            <h2 id={f.id} class="max-w-[18ch] text-[clamp(2rem,1.2rem+2.2vw,3.5rem)] leading-[1.02] font-normal tracking-[-0.03em] text-heading uppercase">{f.title}</h2>
+            <p class="mt-6 max-w-[46ch] text-body text-subtle">{f.lead}</p>
+            <ol class="mt-10 grid max-w-[36rem] gap-x-8 gap-y-6 sm:grid-cols-2">
+              {f.items.map((t, i) => (
+                <li class="border-t border-line pt-4">
+                  <span class="block text-folio font-semibold text-subtle">0{i + 1}</span>
+                  <span class="mt-1.5 block text-body text-heading">{t}</span>
+                </li>
+              ))}
+            </ol>
+            <a href={f.link.href} class="group mt-10 inline-flex items-center gap-2 self-start border-b border-current pb-1 text-body font-semibold text-heading">
+              {f.link.label} <Icon name="arrow-right" size={16} class="transition-transform group-hover:translate-x-1" />
+            </a>
+          </div>
+        </div>
+      </section>
+    ))
+  }
 
-  <Section theme="offwhite">
-    <SectionHead folio="06 — How we work" title="Six clear steps from brief to final files" link={{ href: "/how-we-work", label: "How we work" }} />
-    <Timeline />
-  </Section>
-
-  <Section theme="white">
-    <div class="grid gap-12 lg:grid-cols-12" data-reveal>
-      <div class="lg:col-span-5">
-        <Folio>07 — About Viora</Folio>
-        <Heading text="A Managing Director-led design studio" />
-        <p class="mt-5 text-lead text-subtle">We grew from specialist memorial stationery into publication, print and digital design. Today our <Tbc>India-based</Tbc> team works remotely with clients internationally, to your schedule and time zone.</p>
-        <Button href="/about" variant="ghost" arrow class="mt-6">About us</Button>
-      </div>
-      <ul class="border-t border-line lg:col-span-7">
-        {
-          REGIONS.map((r) => (
-            <li class="flex items-center justify-between gap-4 border-b border-line py-5">
-              <span class="text-h4 font-semibold text-heading"><Tbc note="Regions served — to be confirmed">{r}</Tbc></span>
-              <span class="text-small text-subtle">Remote · flexible scheduling</span>
-            </li>
-          ))
-        }
-      </ul>
-    </div>
-  </Section>
-
-  <Faq items={HOME_FAQ} theme="offwhite" />
+  <Faq items={HOME_FAQ} theme="white" />
   <CtaBand />
 </PageLayout>

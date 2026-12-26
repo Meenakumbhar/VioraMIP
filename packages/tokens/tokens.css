@@ -81,7 +81,7 @@
   --breakpoint-lg: 64rem; /* 1024 */
   --breakpoint-xl: 80rem; /* 1280 */
   --breakpoint-2xl: 100rem; /* 1600 */
-  --container-page: 75rem; /* 1200 content max */
+  --container-page: 100rem; /* 1600 content max — fluid ~8vw gutters decide the width below that */
   --container-narrow: 47.5rem; /* 760 text pages */
 
   --radius-sm: 4px;

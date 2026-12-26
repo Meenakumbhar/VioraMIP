@@ -16,6 +16,18 @@ const NAV = [
   { href: "/how-we-work", label: "How we work" },
   { href: "/about", label: "About" },
 ];
+const svc = (...keys: string[]) => keys.map((k) => ALL_SERVICES.find((s) => s.key === k)!);
+type Group = { title: string; pill: string; href?: string; items: { href: string; name: string; summary: string }[] };
+const MENU: { groups: Group[] }[] = [
+  { groups: [{ title: "Publishing & print", pill: "bg-gold text-navy", items: svc("A", "C", "F") }] },
+  { groups: [{ title: "Creative & digital", pill: "bg-navy text-white", items: svc("B", "D", "E") }] },
+  {
+    groups: [
+      { title: "For partners", pill: "bg-plum text-white", items: svc("G") },
+      { title: "Not sure where to start?", pill: "bg-coral/25 text-navy", href: "/contact", items: [{ href: "/how-we-work", name: "How we work", summary: "Six clear steps from brief to delivery" }] },
+    ],
+  },
+];
 const current = (href: string) => (path === href || path.startsWith(href + "/") ? "page" : undefined);
 const link = "rounded-sm py-2 text-small font-semibold text-white/90 underline-offset-8 hover:text-white hover:underline aria-[current=page]:text-white aria-[current=page]:underline";
 ---
@@ -24,30 +36,45 @@ const link = "rounded-sm py-2 text-small font-semibold text-white/90 underline-o
   <div class="container-page flex h-16 items-center justify-between gap-6 lg:h-[72px]">
     <Logo />
 
-    <nav aria-label="Main" class="hidden items-center gap-7 lg:flex">
-      <div class="group relative">
+    <nav aria-label="Main" class="hidden items-center gap-7 self-stretch lg:flex">
+      <div class="group flex items-center self-stretch">
         <a href="/services" class:list={[link, "inline-flex items-center gap-1"]} aria-current={current("/services")}>
           Services <Icon name="chevron-down" size={16} class="transition-transform duration-[var(--duration-micro)] group-hover:rotate-180 group-focus-within:rotate-180" />
         </a>
         <div
-          class="invisible absolute top-full left-1/2 w-[46rem] -translate-x-1/2 pt-4 opacity-0 transition-opacity duration-[var(--duration-ui)] group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100"
+          data-theme="offwhite"
+          class="invisible absolute inset-x-0 top-full border-b border-line bg-surface opacity-0 shadow-2 transition-opacity duration-[var(--duration-ui)] group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100"
         >
-          <ul data-theme="white" class="grid grid-cols-2 gap-1 rounded-lg border border-line p-3 shadow-2">
+          <div class="container-page grid grid-cols-3 gap-14 py-10">
             {
-              ALL_SERVICES.map((s) => (
-                <li>
-                  <a href={s.href} class="block rounded-md p-3 hover:bg-offwhite focus-visible:bg-offwhite">
-                    <span class="block text-small font-semibold text-heading">{s.key}. {s.name}</span>
-                    <span class="mt-0.5 block text-small text-subtle">{s.summary.split(" — ")[0]}</span>
-                  </a>
-                </li>
+              MENU.map((col) => (
+                <div>
+                  {col.groups.map((g, gi) => (
+                    <div class:list={[gi > 0 && "mt-10"]}>
+                      {g.href ? (
+                        <a href={g.href} class:list={["inline-flex items-center gap-2 rounded-md px-4 py-2.5 text-h4 font-medium", g.pill]}>{g.title} <Icon name="arrow-right" size={16} class="-rotate-45" /></a>
+                      ) : (
+                        <p class:list={["inline-flex rounded-md px-4 py-2.5 text-h4 font-medium", g.pill]}>{g.title}</p>
+                      )}
+                      <ul class="mt-5">
+                        {g.items.map((s) => (
+                          <li class="border-b border-line last:border-0">
+                            <a href={s.href} class="group/item flex items-center justify-between gap-6 py-3.5">
+                              <span>
+                                <span class="block text-body font-medium text-heading group-hover/item:underline">{s.name}</span>
+                                <span class="mt-0.5 block text-small text-subtle">{s.summary.split(" — ")[0]}</span>
+                              </span>
+                              <Icon name="arrow-right" size={16} class="shrink-0 text-subtle transition-transform group-hover/item:translate-x-1" />
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
               ))
             }
-            <li class="col-span-2 mt-1 flex justify-between border-t border-line px-3 pt-3 pb-1 text-small">
-              <span class="text-subtle">Not sure what you need?</span>
-              <a href="/contact" class="font-semibold text-link hover:underline">Request a quote →</a>
-            </li>
-          </ul>
+          </div>
         </div>
       </div>
       {NAV.map((n) => <a href={n.href} class={link} aria-current={current(n.href)}>{n.label}</a>)}

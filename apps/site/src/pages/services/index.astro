@@ -4,11 +4,9 @@ import Button from "../../components/Button.astro";
 import CtaBand from "../../components/CtaBand.astro";
 import Folio from "../../components/Folio.astro";
 import Heading from "../../components/Heading.astro";
-import Models from "../../components/Models.astro";
 import PageHero from "../../components/PageHero.astro";
 import Section from "../../components/Section.astro";
-import SectionHead from "../../components/SectionHead.astro";
-import ServiceImage from "../../components/ServiceImage.astro";
+import ServiceImage, { CARD_NO } from "../../components/ServiceImage.astro";
 import { SERVICES, WHITE_LABEL } from "../../data/site.ts";
 
 const all = [...SERVICES, { ...WHITE_LABEL, slug: "white-label" }];
@@ -35,7 +33,7 @@ const all = [...SERVICES, { ...WHITE_LABEL, slug: "white-label" }];
   {
     all.map((s, i) => (
       <Section theme={i % 2 ? "offwhite" : "white"} id={s.slug} class="scroll-mt-36">
-        <div class="grid gap-10 lg:grid-cols-12" data-reveal>
+        <div class="grid items-center gap-10 lg:grid-cols-12" data-reveal>
           <div class="lg:col-span-5">
             <Folio>{String(i + 1).padStart(2, "0")} — {s.key === "A" ? "Our specialty" : "Service"}</Folio>
             <Heading text={s.name} size="h2" />
@@ -43,21 +41,12 @@ const all = [...SERVICES, { ...WHITE_LABEL, slug: "white-label" }];
             <Button href={s.href} variant="ghost" arrow>Explore {s.short.toLowerCase()}</Button>
           </div>
           <div class="lg:col-span-7">
-            <ServiceImage service={s.key} height={300} />
-            <ul class="mt-6 gap-x-8 md:columns-2">
-              {s.deliverables.map((d) => (
-                <li class="break-inside-avoid border-b border-line py-3 text-small text-body">{d}</li>
-              ))}
-            </ul>
+            <ServiceImage service={s.key} n={CARD_NO[s.key]} height={300} />
           </div>
         </div>
       </Section>
     ))
   }
 
-  <Section theme="offwhite">
-    <SectionHead folio="Engagement" title="Flexible ways to work together" link={{ href: "/how-we-work", label: "How we work" }} />
-    <Models />
-  </Section>
   <CtaBand />
 </PageLayout>

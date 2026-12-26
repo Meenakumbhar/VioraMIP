@@ -19,11 +19,6 @@ const PILLARS = [
   { name: "Your client relationship", text: "You stay the face to your customer; we communicate with your team, behind the scenes." },
   { name: "Your workflow", text: "Approval contacts, templates and file specifications are agreed up front, so work fits your process." },
 ];
-const PARTNER_MODELS = [
-  { name: "Project-based support", text: "Defined assignments with agreed deliverables, milestones and fees." },
-  { name: "Overflow support", text: "Extra capacity during busy periods, staff absence and special editions." },
-  { name: "Ongoing partnership", text: "Recurring publications and creative requirements, scoped to your volume and standards." },
-];
 const FAQ = [
   { q: "Will our customers ever see Viora's name?", a: "No. White-label work carries your brand, not ours, and is delivered to you to present as part of your own service." },
   { q: "Who speaks to our end client?", a: "You do. We communicate with your team and approval contacts; any other arrangement is agreed in writing.", tbc: true },
@@ -86,24 +81,10 @@ const FAQ = [
         <Checklist items={WHITE_LABEL.deliverables} />
         <div class="mt-8 flex flex-wrap gap-2.5">{SERVICES.map((s) => <a href={s.href}><Chip class="hover:border-input-border">{s.short}</Chip></a>)}</div>
       </div>
-      <ServiceImage service="G" height={360} class="lg:col-span-6" />
+      <ServiceImage service="G" n={22} height={360} class="lg:col-span-6" />
     </div>
   </Section>
 
-  <Section theme="offwhite">
-    <SectionHead folio="Engagement models" title="Capacity that matches your workload" />
-    <div class="grid gap-5 md:grid-cols-3" data-reveal>
-      {
-        PARTNER_MODELS.map((m) => (
-          <Card>
-            <Heading as="h3" text={m.name} />
-            <p class="mt-2.5 text-small text-subtle">{m.text}</p>
-          </Card>
-        ))
-      }
-    </div>
-  </Section>
-
-  <Faq items={FAQ} />
+  <Faq items={FAQ} theme="offwhite" />
   <CtaBand />
 </PageLayout>

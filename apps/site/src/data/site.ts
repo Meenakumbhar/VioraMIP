@@ -103,7 +103,6 @@ export const SERVICES: Service[] = [
     industries: ["Commercial printers", "Creative & marketing agencies", "Brands & organizations"],
     related: ["A", "E", "G"],
     faq: [
-      { q: "Is printing included?", a: "No. We supply press-ready artwork; printing, physical fulfillment and shipping are not part of our service." },
       { q: "Can you prepare files to our printer's specification?", a: "Yes. File specifications are agreed during scoping and checked before handover." },
     ],
   },
@@ -278,9 +277,7 @@ export const HOME_FAQ: Faq[] = [
   { q: "Can we start with a trial project?", a: "Many partnerships start with a single project, so you can see our work and process before committing to more. Tell us what would be useful." },
   { q: "Do you support recurring newspaper deadlines?", a: "Yes. Monthly design support gives you recurring capacity for daily, weekly or monthly titles, with schedules agreed up front." },
   { q: "Can you work under our brand?", a: "Yes. White-label delivery means no Viora branding on your files; we follow your standards and processes." },
-  { q: "Who speaks to our end client?", a: "You do. In white-label work we stay behind the scenes and communicate with your team; any other arrangement is agreed in writing.", tbc: true },
   { q: "Can you sign an NDA?", a: "Yes. An NDA is available for every engagement.", tbc: true },
-  { q: "Who owns final and source files?", a: "Ownership and licensing of final and source files are set out in your written agreement before work begins.", tbc: true },
   { q: "How do we share files securely?", a: "Through the cloud folders or secure links agreed during scoping. File retention and handling follow your written agreement.", tbc: true },
   { q: "Which formats can you deliver?", a: "Approved files are supplied in the press-ready or digital formats agreed during scoping." },
   { q: "How are revisions handled?", a: "Revision rounds are agreed during scoping, before work begins. Consolidated feedback per round keeps things fast and clear." },

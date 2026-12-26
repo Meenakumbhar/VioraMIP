@@ -11,8 +11,7 @@ import PageHero from "../../components/PageHero.astro";
 import Section from "../../components/Section.astro";
 import SectionHead from "../../components/SectionHead.astro";
 import ServiceCard from "../../components/ServiceCard.astro";
-import ServiceImage from "../../components/ServiceImage.astro";
-import Timeline from "../../components/Timeline.astro";
+import ServiceImage, { DETAIL_NO } from "../../components/ServiceImage.astro";
 import Icon from "../../components/Icon.astro";
 import { SERVICES, type Service } from "../../data/site.ts";
 
@@ -34,7 +33,7 @@ const FORMATS = [
     lead={s.summary}
     crumbs={[{ href: "/", label: "Home" }, { href: "/services", label: "Services" }, { label: s.short }]}
   >
-    <ServiceImage slot="visual" service={s.key} height={360} class="max-lg:h-[260px]!" />
+    <ServiceImage slot="visual" service={s.key} n={DETAIL_NO[s.key]} height={360} class="max-lg:h-[260px]!" />
   </PageHero>
 
   <Section theme="white">
@@ -56,12 +55,7 @@ const FORMATS = [
     <div class="flex flex-wrap gap-2.5" data-reveal>{s.industries.map((i) => <Chip>{i}</Chip>)}</div>
   </Section>
 
-  <Section theme="white">
-    <SectionHead folio="How it works" title="From brief to final files in six steps" link={{ href: "/how-we-work", label: "How we work" }} />
-    <Timeline />
-  </Section>
-
-  <Section theme="offwhite" pad="sm">
+  <Section theme="white" pad="sm">
     <SectionHead folio="Formats & handover" title="Files delivered the way your workflow needs them" class="lg:mb-8" />
     <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-4" data-reveal>
       {
@@ -76,11 +70,11 @@ const FORMATS = [
     <p class="mt-6 text-small text-subtle">Design only: printing, physical fulfillment and shipping are not included.</p>
   </Section>
 
-  <Section theme="white">
+  <Section theme="offwhite">
     <SectionHead folio="Related services" title="Often paired with" />
     <div class="grid gap-6 md:grid-cols-3" data-reveal>{s.related.map((k) => <ServiceCard service={k} />)}</div>
   </Section>
 
-  <Faq items={s.faq} theme="offwhite" />
+  <Faq items={s.faq} theme="white" />
   <CtaBand />
 </PageLayout>

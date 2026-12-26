@@ -10,6 +10,10 @@ import { Image } from "astro:assets";
 import type { ImageMetadata } from "astro";
 
 export type ServiceKey = "A" | "B" | "C" | "D" | "E" | "F" | "G";
+/** Image slot numbers, shown on the placeholder label so real photos can be supplied by number.
+ *  CARD = the service's main image (service cards, related cards, services list). DETAIL = the service page hero. */
+export const CARD_NO: Record<ServiceKey, number> = { A: 8, B: 9, C: 10, D: 11, E: 12, F: 13, G: 15 };
+export const DETAIL_NO: Record<ServiceKey, number> = { A: 16, B: 17, C: 18, D: 19, E: 20, F: 21, G: 15 };
 
 interface Props {
   service: ServiceKey;
@@ -18,10 +22,14 @@ interface Props {
   alt?: string;
   /** Above-the-fold images load eagerly with high priority (LCP); everything else is lazy. */
   priority?: boolean;
+  /** Base for the em scale (default: height). Lets a tall tile keep normal-sized pieces. */
+  scaleHeight?: number;
+  /** Image slot number shown on the placeholder label. */
+  n?: number;
   class?: string;
 }
 
-const { service, height = 220, src, alt, priority = false, class: extra } = Astro.props;
+const { service, height = 220, src, alt, priority = false, scaleHeight = height, n, class: extra } = Astro.props;
 const labels: Record<ServiceKey, string> = {
   A: "Illustrative concept: a newspaper front page and inside spread",
   B: "Illustrative concept: a set of social media creative tiles",
@@ -39,7 +47,7 @@ const lines = (n: number) => Array.from({ length: n });
   src ? (
     <Image src={src} alt={alt ?? labels[service]} class:list={["w-full rounded-xl object-cover", extra]} style={`height:${height}px`} loading={priority ? "eager" : "lazy"} fetchpriority={priority ? "high" : "auto"} widths={[400, 800, 1200]} sizes="(min-width: 1024px) 600px, 100vw" />
   ) : (
-    <div class:list={["art", `tone-${tone[service]}`, extra]} style={`height:${height}px;font-size:${Math.round(height / 16)}px`} role="img" aria-label={labels[service]}>
+    <div class:list={["art", `tone-${tone[service]}`, extra]} style={`height:${height}px;font-size:${Math.round(scaleHeight / 16)}px`} role="img" aria-label={labels[service]}>
       <div class="stage" aria-hidden="true">
         {service === "A" && (
           <>
@@ -99,7 +107,7 @@ const lines = (n: number) => Array.from({ length: n });
           </div>
         )}
       </div>
-      <span class="concept" aria-hidden="true">Illustrative concept</span>
+      <span class="concept" aria-hidden="true">{n && `#${String(n).padStart(2, "0")} · `}Illustrative concept</span>
     </div>
   )
 }
@@ -194,6 +202,7 @@ const lines = (n: number) => Array.from({ length: n });
   .art .stamp { align-self: flex-start; margin-top: 0.2em; font: 700 0.45em/1 var(--font-sans); padding: 0.6em 1em; border-radius: 1em; background: #fbede6; color: #9a4a33; }
 
   .art .concept {
+    z-index: 5;
     position: absolute; left: 0.9rem; bottom: 0.75rem;
     font: 600 0.6875rem/1 var(--font-sans); letter-spacing: 0.04em;
     padding: 0.35rem 0.6rem; border-radius: 999px;

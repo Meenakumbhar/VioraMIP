@@ -20,7 +20,7 @@ export const getStaticPaths = (() => SERVICES.map((s) => ({ params: { slug: s.sl
 
 const { s } = Astro.props as { s: Service };
 const FORMATS = [
-  { name: "Print-ready PDF", text: "Prepared to your printer's specification." },
+  { name: "Press-ready PDF", text: "Prepared to your printer's specification." },
   { name: "Packaged source files", text: "Open artwork files when agreed in scope." },
   { name: "Digital formats", text: "PNG, JPG, SVG or interactive PDF, sized per platform." },
   { name: "Your templates", text: "Built to your style guide and approved templates." },
@@ -29,7 +29,7 @@ const FORMATS = [
 
 <PageLayout title={s.name} description={s.summary}>
   <PageHero
-    folio={`${s.key} — ${s.key === "A" ? "Our specialism" : "Service"}`}
+    folio={s.key === "A" ? "Our specialty" : "Service"}
     title={s.name}
     lead={s.summary}
     crumbs={[{ href: "/", label: "Home" }, { href: "/services", label: "Services" }, { label: s.short }]}
@@ -43,7 +43,7 @@ const FORMATS = [
       {
         s.deliverables.map((d) => (
           <li class="flex gap-3 border-b border-line py-4 text-body">
-            <Icon name="check" class="mt-1 text-blue" />
+            <span class="bg-warm mt-0.5 grid size-5 shrink-0 place-items-center rounded-full text-white" aria-hidden="true"><Icon name="check" size={12} /></span>
             {d}
           </li>
         ))
@@ -52,12 +52,12 @@ const FORMATS = [
   </Section>
 
   <Section theme="offwhite" pad="sm">
-    <SectionHead folio="Who it's for" title="Built for production teams" link={{ href: "/industries", label: "All industries" }} class="lg:mb-8" />
+    <SectionHead folio="Who it's for" title="Built for teams like yours" link={{ href: "/industries", label: "All industries" }} class="lg:mb-8" />
     <div class="flex flex-wrap gap-2.5" data-reveal>{s.industries.map((i) => <Chip>{i}</Chip>)}</div>
   </Section>
 
   <Section theme="white">
-    <SectionHead folio="How it works" title="From brief to final files in five steps" link={{ href: "/how-we-work", label: "How we work" }} />
+    <SectionHead folio="How it works" title="From brief to final files in six steps" link={{ href: "/how-we-work", label: "How we work" }} />
     <Timeline />
   </Section>
 
@@ -73,7 +73,7 @@ const FORMATS = [
         ))
       }
     </div>
-    <p class="mt-6 text-small text-subtle">Printing, physical fulfilment and shipping are not included unless separately scoped and agreed.</p>
+    <p class="mt-6 text-small text-subtle">Design only: printing, physical fulfillment and shipping are not included.</p>
   </Section>
 
   <Section theme="white">

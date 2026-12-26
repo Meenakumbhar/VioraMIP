@@ -8,40 +8,51 @@ import CtaBand from "../components/CtaBand.astro";
 import Faq from "../components/Faq.astro";
 import Folio from "../components/Folio.astro";
 import Heading from "../components/Heading.astro";
-import Models from "../components/Models.astro";
+import HeroCollage from "../components/HeroCollage.astro";
 import PageHero from "../components/PageHero.astro";
 import Section from "../components/Section.astro";
 import SectionHead from "../components/SectionHead.astro";
 import ServiceCard from "../components/ServiceCard.astro";
 import ServiceImage from "../components/ServiceImage.astro";
+import Tbc from "../components/Tbc.astro";
 import Timeline from "../components/Timeline.astro";
-import { HOME_FAQ, INDUSTRIES, PILLARS, REGIONS, WHITE_LABEL_AUDIENCES } from "../data/site.ts";
+import { CORE_LINE, HOME_FAQ, INDUSTRIES, PILLARS, REGIONS, WHITE_LABEL, WHITE_LABEL_AUDIENCES } from "../data/site.ts";
 
 const bento = [
-  { k: "A", cls: "lg:col-span-8", wide: true },
+  { k: "A", cls: "lg:col-span-7", wide: true },
+  { k: "C", cls: "lg:col-span-5" },
   { k: "B", cls: "lg:col-span-4" },
-  { k: "C", cls: "lg:col-span-4" },
   { k: "D", cls: "lg:col-span-4" },
   { k: "E", cls: "lg:col-span-4" },
-  { k: "F", cls: "lg:col-span-6" },
-  { k: "G", cls: "lg:col-span-6" },
+  { k: "F", cls: "lg:col-span-12" },
 ] as const;
+const facts = [
+  { n: "24 hrs", t: "Reply to every inquiry within one working day.", tbc: true },
+  { n: "6", t: "Design services, from newspaper pagination to brand kits." },
+  { n: "4", t: "Ways to work together: project, monthly, overflow or ongoing." },
+  { n: "NDA", t: "Available on every engagement; white-label by default.", tbc: true },
+];
 ---
 
-<PageLayout title="Home" description="Your global white-label design and creative production partner — dependable design capacity for publishers, printers, agencies and brands worldwide.">
+<PageLayout title="Home" description="A global creative design partner for publishers, printers, agencies and businesses — publication design, print artwork, digital campaigns and white-label design support.">
   <PageHero
     display
-    folio="Global creative design & white-label production"
-    title="Your global white-label design & creative production partner."
-    lead="Dependable design capacity for publishers, printers, agencies and brands worldwide — from a single brief to an ongoing partnership."
+    folio="Global creative design partner"
+    title="Creative design support that moves your business forward."
+    highlight="moves your business forward"
+    lead="A global creative design partner for publishers, printers, agencies and businesses. From publications and print artwork to digital campaigns and white-label design support, we help your team deliver more without adding to its workload."
   >
-    <p class="mt-8 text-small text-subtle">Project-based · Monthly support · Overflow &amp; urgent · White-label partnerships</p>
-    <ServiceImage slot="visual" service="A" height={420} priority class="max-lg:h-[280px]!" />
+    <ul class="mt-9 flex flex-wrap gap-x-6 gap-y-2 text-small text-subtle">
+      <li>✓ <Tbc>Reply within 24 hours</Tbc></li>
+      <li>✓ <Tbc>NDA available</Tbc></li>
+      <li>✓ Your brand, not ours</li>
+    </ul>
+    <HeroCollage slot="visual" />
   </PageHero>
 
-  <section data-theme="navy" class="pb-16" aria-label="Industries we serve">
+  <section data-theme="navy" class="pb-14" aria-label="Who we support">
     <div class="container-page flex items-center gap-2.5 border-t border-navy-700 pt-7">
-      <span class="mr-3 shrink-0 text-folio font-semibold text-subtle uppercase">Serving —</span>
+      <span class="mr-3 shrink-0 text-folio font-semibold text-subtle uppercase">Supporting —</span>
       <div class="marquee min-w-0 flex-1" data-marquee>
         <div class="marquee-track pr-2.5">
           {INDUSTRIES.map((i) => <Chip>{i.name}</Chip>)}
@@ -51,14 +62,27 @@ const bento = [
     </div>
   </section>
 
+  <section data-theme="white" aria-label="Viora at a glance" class="pt-[var(--section-pad)]">
+    <div class="container-page grid border-t border-line sm:grid-cols-2 lg:grid-cols-4" data-reveal>
+      {
+        facts.map((f, i) => (
+          <div class:list={["py-8 sm:pr-8", i > 0 && "lg:border-l lg:border-line lg:pl-8", i % 2 === 1 && "sm:border-l sm:border-line sm:pl-8"]}>
+            <p class="text-accent text-[clamp(2.5rem,2rem+2vw,3.5rem)] leading-none font-bold tracking-tight">{f.n}</p>
+            <p class="mt-3 text-body text-subtle">{f.tbc ? <Tbc>{f.t}</Tbc> : f.t}</p>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+
   <Section theme="white">
-    <SectionHead folio="01 — Our proposition" title="One creative partner. A connected design ecosystem." />
+    <SectionHead folio="01 — Why Viora" title={CORE_LINE} />
     <div class="grid gap-10 md:grid-cols-3" data-reveal>
       {
         PILLARS.map((p, i) => (
           <div class="border-t-2 border-navy pt-6">
-            <p class="text-h3 font-bold text-blue">0{i + 1}</p>
-            <Heading as="h3" text={p.name} class="mt-3" />
+            <p class="text-accent text-h2 leading-none font-bold">0{i + 1}</p>
+            <Heading as="h3" text={p.name} class="mt-4" />
             <p class="mt-2.5 text-body text-subtle">{p.text}</p>
           </div>
         ))
@@ -67,51 +91,74 @@ const bento = [
   </Section>
 
   <Section theme="offwhite">
-    <SectionHead folio="02 — Services" title="Creative design across formats and industries" link={{ href: "/services", label: "All services" }} />
+    <SectionHead folio="02 — Services" title="Publication, print and digital design under one roof" link={{ href: "/services", label: "All services" }} />
     <div class="grid gap-6 md:grid-cols-2 lg:grid-cols-12" data-reveal>
       {bento.map((b) => <ServiceCard service={b.k} wide={"wide" in b} class={b.cls} />)}
     </div>
   </Section>
 
-  <Section theme="navy">
+  <Section theme="navy" class="glow-navy overflow-hidden">
     <div class="grid items-center gap-12 lg:grid-cols-12" data-reveal>
       <div class="lg:col-span-6">
-        <Folio>03 — White-label</Folio>
-        <Heading text="Your brand in front. Our creative team behind it." />
-        <p class="mt-5 mb-7 max-w-[50ch] text-lead text-subtle">A discreet design partner for agencies, publishers and print providers. Your client relationship stays yours.</p>
-        <div class="mb-8 flex flex-wrap gap-2.5"><Chip>Confidential</Chip><Chip>Flexible</Chip><Chip>Scalable</Chip></div>
-        <Button href="/white-label" size="lg" arrow>Explore white-label</Button>
+        <Folio>03 — For newspaper publishers</Folio>
+        <Heading text="Pagination and page layout that meets your press deadlines" highlight="press deadlines" />
+        <p class="mt-5 mb-7 max-w-[52ch] text-lead text-subtle">Recurring daily and weekly titles, supplements and special editions — designed in your templates and delivered as press-ready files.</p>
+        <Checklist items={["Pagination, editorial layout and page amendments", "Display and classified advertisements", "Supplements and special editions", "Final file preparation to your specifications"]} class="mb-9" />
+        <div class="flex flex-wrap gap-4">
+          <Button href="/services/publication-design" size="lg" arrow>Publication design</Button>
+          <Button href="/contact" variant="secondary" size="lg">Discuss a project</Button>
+        </div>
       </div>
-      <Card class="lg:col-span-6">
-        <Folio>Who we support</Folio>
-        <Checklist items={WHITE_LABEL_AUDIENCES.map((a) => a.name)} />
-        <p class="mt-6 font-semibold text-white">No need to recruit for every peak in workload.</p>
-      </Card>
+      <ServiceImage service="A" height={440} class="lg:col-span-6 max-lg:h-[300px]!" />
+    </div>
+  </Section>
+
+  <Section theme="offwhite">
+    <div class="grid items-center gap-12 lg:grid-cols-12" data-reveal>
+      <div class="lg:col-span-6">
+        <Folio>04 — White-label</Folio>
+        <Heading text="Your clients. Your brand. Our creative team." highlight="Our creative team" />
+        <p class="mt-5 mb-7 max-w-[52ch] text-lead text-subtle">Add flexible design capacity without expanding your permanent headcount. Viora works behind the scenes, following your brand standards, templates and agreed processes.</p>
+        <Checklist items={WHITE_LABEL_AUDIENCES.slice(0, 4).map((a) => a.name)} class="mb-9" />
+        <Button href={WHITE_LABEL.href} size="lg" arrow>Explore white-label</Button>
+      </div>
+      <ServiceImage service="G" height={440} class="lg:col-span-6 max-lg:h-[300px]!" />
     </div>
   </Section>
 
   <Section theme="white">
-    <SectionHead folio="04 — How we work" title="A simple, collaborative delivery model" link={{ href: "/how-we-work", label: "How we work" }} />
-    <Timeline />
+    <SectionHead folio="05 — Who we support" title="Built around the way your industry works" link={{ href: "/industries", label: "All industries" }} />
+    <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-4" data-reveal>
+      {
+        INDUSTRIES.slice(0, 4).map((i, n) => (
+          <Card lift class:list={["flex flex-col", n < 2 && "border-navy"]}>
+            {n < 2 && <Chip variant="tag" class="mb-4 self-start">Priority</Chip>}
+            <Heading as="h3" text={i.name} />
+            <p class="mt-2.5 text-small text-subtle">{i.needs}</p>
+          </Card>
+        ))
+      }
+    </div>
   </Section>
 
   <Section theme="offwhite">
-    <SectionHead folio="05 — Engagement" title="Flexible ways to work together" />
-    <Models />
+    <SectionHead folio="06 — How we work" title="Six clear steps from brief to final files" link={{ href: "/how-we-work", label: "How we work" }} />
+    <Timeline />
   </Section>
 
   <Section theme="white">
     <div class="grid gap-12 lg:grid-cols-12" data-reveal>
       <div class="lg:col-span-5">
-        <Folio>06 — Global delivery</Folio>
-        <Heading text="Worldwide reach. One connected team." />
-        <p class="mt-5 text-lead text-subtle">An India-based creative hub working remotely to your schedule. Communication is agreed to suit your project and time zone.</p>
+        <Folio>07 — About Viora</Folio>
+        <Heading text="A Managing Director-led design studio" />
+        <p class="mt-5 text-lead text-subtle">We grew from specialist memorial stationery into publication, print and digital design. Today our <Tbc>India-based</Tbc> team works remotely with clients internationally, to your schedule and time zone.</p>
+        <Button href="/about" variant="ghost" arrow class="mt-6">About us</Button>
       </div>
       <ul class="border-t border-line lg:col-span-7">
         {
           REGIONS.map((r) => (
             <li class="flex items-center justify-between gap-4 border-b border-line py-5">
-              <span class="text-h4 font-semibold text-heading">{r}</span>
+              <span class="text-h4 font-semibold text-heading"><Tbc note="Regions served — to be confirmed">{r}</Tbc></span>
               <span class="text-small text-subtle">Remote · flexible scheduling</span>
             </li>
           ))

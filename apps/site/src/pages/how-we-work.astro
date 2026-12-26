@@ -10,25 +10,27 @@ import Models from "../components/Models.astro";
 import PageHero from "../components/PageHero.astro";
 import Section from "../components/Section.astro";
 import SectionHead from "../components/SectionHead.astro";
-import { PRINCIPLES, REGIONS, REMOTE_TOOLS, STEPS } from "../data/site.ts";
+import Tbc from "../components/Tbc.astro";
+import { CLIENT_INPUTS, PRINCIPLES, QUALITY_CHECKS, REGIONS, REMOTE_TOOLS, STEPS } from "../data/site.ts";
 ---
 
-<PageLayout title="How We Work" description="A five-step remote delivery workflow — discover, scope, design, review, handover — with flexible engagement models and clear commercial terms agreed up front.">
+<PageLayout title="How We Work" description="A clear six-step workflow — understand, agree scope, set up, design and proof, review, deliver — with flexible engagement models and terms agreed up front.">
   <PageHero
     folio="How we work"
-    title="A simple, collaborative delivery model."
-    lead="A structured workflow that makes outsourced creative support easy to start, manage and scale."
+    title="A clear process from brief to final files."
+    highlight="final files"
+    lead="A structured workflow that makes outside design support easy to start, manage and scale."
     crumbs={[{ href: "/", label: "Home" }, { label: "How we work" }]}
   />
 
   <Section theme="white">
-    <SectionHead folio="The workflow" title="Five steps, every project" />
+    <SectionHead folio="The workflow" title="Six steps, every project" />
     <ol class="border-t-2 border-navy" data-reveal>
       {
         STEPS.map((s, i) => (
           <li class="grid gap-4 border-b border-line py-8 md:grid-cols-12 md:gap-8">
             <div class="md:col-span-4">
-              <span class="text-h1 leading-none font-bold text-blue">0{i + 1}</span>
+              <span class="text-accent text-h1 leading-none font-bold">0{i + 1}</span>
               <Heading as="h3" text={s.name} class="mt-2" />
             </div>
             <p class="text-lead md:col-span-8">{s.detail}</p>
@@ -39,6 +41,20 @@ import { PRINCIPLES, REGIONS, REMOTE_TOOLS, STEPS } from "../data/site.ts";
   </Section>
 
   <Section theme="offwhite">
+    <div class="grid gap-6 lg:grid-cols-2" data-reveal>
+      <Card>
+        <Heading as="h3" text="What you supply" class="mb-5" />
+        <Checklist items={CLIENT_INPUTS} />
+      </Card>
+      <Card>
+        <Heading as="h3" text="Quality checks before handover" class="mb-5" />
+        <Checklist items={QUALITY_CHECKS} />
+        <p class="mt-6 border-t border-line pt-5 text-small text-subtle">For editorial publications, the publisher keeps final responsibility for factual accuracy, legal review, editorial sign-off, ad approval and release.</p>
+      </Card>
+    </div>
+  </Section>
+
+  <Section theme="white">
     <SectionHead folio="Remote delivery" title="Online, end to end" lead="You share briefs, content, assets and feedback digitally; we design remotely and hand approved files over electronically." />
     <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-4" data-reveal>
       {
@@ -53,12 +69,12 @@ import { PRINCIPLES, REGIONS, REMOTE_TOOLS, STEPS } from "../data/site.ts";
     </div>
   </Section>
 
-  <Section theme="white">
+  <Section theme="offwhite">
     <SectionHead folio="Engagement models" title="Flexible ways to work together" />
     <Models principles={false} />
   </Section>
 
-  <Section theme="offwhite">
+  <Section theme="white">
     <div class="grid gap-10 lg:grid-cols-12" data-reveal>
       <div class="lg:col-span-5">
         <Folio>Commercial principles</Folio>
@@ -68,15 +84,16 @@ import { PRINCIPLES, REGIONS, REMOTE_TOOLS, STEPS } from "../data/site.ts";
     </div>
   </Section>
 
-  <Section theme="white">
+  <Section theme="offwhite">
     <div class="grid gap-10 lg:grid-cols-12" data-reveal>
       <div class="lg:col-span-5">
         <Folio>Global collaboration</Folio>
-        <Heading text="An India-based hub, working to your clock." />
+        <Heading text="A remote team, working to your clock." />
+        <p class="mt-3 text-small text-subtle">Based in <Tbc>India</Tbc>.</p>
         <p class="mt-5 text-lead text-subtle">Scheduling and communication are agreed to suit your project and your time zone.</p>
       </div>
       <ul class="flex flex-wrap content-start gap-2.5 lg:col-span-7">
-        {REGIONS.map((r) => <li class="inline-flex h-10 items-center gap-2 rounded-pill border border-line px-4 font-semibold text-heading"><Icon name="globe" size={16} class="text-blue" />{r}</li>)}
+        {REGIONS.map((r) => <li class="inline-flex h-10 items-center gap-2 rounded-pill border border-line px-4 font-semibold text-heading"><Icon name="globe" size={16} class="text-blue" /><Tbc note="Regions served — to be confirmed">{r}</Tbc></li>)}
       </ul>
     </div>
   </Section>

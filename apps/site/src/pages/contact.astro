@@ -2,11 +2,11 @@
 /** Request a quote (blueprint 04 P7). Fields mirror EnquiryRequest in @viora/contracts. */
 import PageLayout from "../layouts/PageLayout.astro";
 import Button from "../components/Button.astro";
-import Checklist from "../components/Checklist.astro";
 import ChoiceCard from "../components/ChoiceCard.astro";
 import Field from "../components/Field.astro";
 import Folio from "../components/Folio.astro";
 import Heading from "../components/Heading.astro";
+import Tbc from "../components/Tbc.astro";
 import { ALL_SERVICES, EMAIL } from "../data/site.ts";
 
 const ORG_TYPES = [
@@ -17,7 +17,7 @@ const ORG_TYPES = [
   ["agency", "Agency"],
   ["corporate_in_house", "Corporate / in-house team"],
   ["funeral_memorial", "Funeral / memorial provider"],
-  ["brand_organisation", "Brand / organisation"],
+  ["brand_organisation", "Brand / organization"],
   ["other", "Other"],
 ] as const;
 const SERVICE_VALUES = ["publication_design", "creative_design", "print_marketing", "digital_design", "branding_corporate", "specialist_stationery", "white_label"] as const;
@@ -25,7 +25,7 @@ const ENGAGEMENTS = [
   ["project", "Project", "A defined assignment"],
   ["monthly", "Monthly", "Recurring capacity"],
   ["overflow_urgent", "Overflow / urgent", "Peaks and deadlines"],
-  ["dedicated_white_label", "Dedicated / white-label", "Ongoing partnership"],
+  ["dedicated_white_label", "Ongoing partnership", "Recurring or white-label"],
   ["not_sure", "Not sure yet", "We'll help you choose"],
 ] as const;
 const VOLUMES = [
@@ -36,7 +36,7 @@ const VOLUMES = [
 ];
 
 // Every ISO 3166 country Intl knows, by name (built once at build time; no runtime cost).
-const names = new Intl.DisplayNames(["en-GB"], { type: "region" });
+const names = new Intl.DisplayNames(["en-US"], { type: "region" });
 const NOT_COUNTRIES = new Set(["EU", "EZ", "UN", "QO", "XA", "XB", "ZZ"]);
 const COUNTRIES = Array.from({ length: 26 * 26 }, (_, i) => String.fromCharCode(65 + Math.floor(i / 26), 65 + (i % 26)))
   .filter((c) => !NOT_COUNTRIES.has(c) && names.of(c) !== c)
@@ -45,24 +45,24 @@ const COUNTRIES = Array.from({ length: 26 * 26 }, (_, i) => String.fromCharCode(
 
 const legend = "mb-4 text-h4 font-semibold text-heading";
 const NEXT = [
-  ["We reply within 24 hours", "A real person reviews every enquiry."],
+  ["We reply within 24 hours", "A real person reviews every inquiry."],
   ["Short discovery call", "Formats, volume, workflow and deadlines."],
   ["Scope & quote", "Clear deliverables, turnaround and revisions."],
 ];
 ---
 
-<PageLayout title="Request a Quote" description="Tell us about your design requirements. We reply within 24 hours with next steps — NDA available.">
+<PageLayout title="Request a Quote" description="Tell us about your project — publications, print artwork, digital campaigns or white-label support. We'll reply with clear next steps.">
   <section data-theme="offwhite" class="pt-14 pb-12 lg:pt-20">
     <div class="container-page">
       <Folio>Request a quote</Folio>
-      <Heading as="h1" text="Tell us about your design requirements." />
+      <Heading as="h1" text="Tell us about your project." highlight="your project" />
       <p class="mt-5 max-w-[56ch] text-lead text-subtle">Takes about 3 minutes. The more you share, the more precise our scope.</p>
     </div>
   </section>
 
   <section data-theme="offwhite" class="pb-24">
     <div class="container-page grid items-start gap-8 lg:grid-cols-12">
-      <form id="enquiry" class="grid gap-10 rounded-md border border-line bg-white p-6 md:p-10 lg:col-span-7" data-theme="white">
+      <form id="enquiry" class="grid gap-10 rounded-xl border border-line bg-white p-6 md:p-10 lg:col-span-7" data-theme="white">
         <fieldset>
           <legend class={legend}>About you</legend>
           <div class="grid gap-5 md:grid-cols-2">
@@ -74,7 +74,7 @@ const NEXT = [
         </fieldset>
 
         <fieldset>
-          <legend class={legend}>Your organisation <span aria-hidden="true">*</span></legend>
+          <legend class={legend}>Your organization <span aria-hidden="true">*</span></legend>
           <div class="grid gap-2.5 sm:grid-cols-2 md:grid-cols-3">
             {ORG_TYPES.map(([v, l]) => <ChoiceCard name="organisationType" value={v} label={l} required />)}
           </div>
@@ -98,7 +98,9 @@ const NEXT = [
           <Field name="volume" label="Volume / frequency" type="select" options={VOLUMES} />
           <Field name="deadline" label="Ideal start or deadline" type="date" />
           <Field name="brief" label="Tell us about the work" type="textarea" required minlength="20" maxlength="5000" placeholder="Publication or project, formats, page count or quantity, current workflow…" class="md:col-span-2" />
-          <Field name="filesUrl" label="Link to files" type="url" pattern="https://.*" hint="Optional — a shared folder link (https://). Uploads happen later in your client portal." class="md:col-span-2" />
+          <Field name="filesUrl" label="Link to files" type="url" pattern="https://.*" hint="Optional — a shared folder link (https://). Please don't attach confidential files here." class="md:col-span-2" />
+          <Field name="preferredContact" label="Preferred contact method" type="select" options={[{ value: "email", label: "Email" }, { value: "phone", label: "Phone" }, { value: "video_call", label: "Video call" }]} />
+          <Field name="phone" label="Phone" type="tel" autocomplete="tel" maxlength="40" hint="Optional — only if you prefer a call." />
         </div>
 
         <!-- Honeypot: hidden from people and assistive tech; bots fill it in. -->
@@ -106,16 +108,16 @@ const NEXT = [
 
         <label class="flex items-start gap-3 text-small text-body">
           <input type="checkbox" name="consent" required class="mt-0.5 size-4 shrink-0 accent-blue" />
-          <span>I agree to be contacted about this enquiry. See our <a href="/legal/privacy" class="font-semibold text-link underline underline-offset-4">privacy policy</a>. *</span>
+          <span>I agree to be contacted about this inquiry. See our <a href="/legal/privacy" class="font-semibold text-link underline underline-offset-4">privacy policy</a>. *</span>
         </label>
 
         <div class="flex flex-wrap items-center gap-4">
-          <Button type="submit" size="lg">Send enquiry</Button>
-          <p data-status class="text-small font-semibold text-heading" role="status" aria-live="polite">We reply within 24 hours.</p>
+          <Button type="submit" size="lg">Send inquiry</Button>
+          <p data-status class="text-small font-semibold text-heading" role="status" aria-live="polite"><Tbc>We reply within 24 hours.</Tbc></p>
         </div>
       </form>
 
-      <aside data-theme="navy" class="rounded-md p-8 max-lg:order-first lg:sticky lg:top-24 lg:col-span-5" aria-label="What happens next">
+      <aside data-theme="navy" class="glow-navy overflow-hidden rounded-xl p-8 max-lg:order-first lg:sticky lg:top-24 lg:col-span-5" aria-label="What happens next">
         <Folio>What happens next</Folio>
         <ol class="grid gap-6">
           {
@@ -123,7 +125,7 @@ const NEXT = [
               <li class="flex gap-4">
                 <span class="text-h3 leading-none font-bold text-white">{i + 1}</span>
                 <div>
-                  <p class="text-h4 font-semibold text-white">{t}</p>
+                  <p class="text-h4 font-semibold text-white">{i === 0 ? <Tbc>{t}</Tbc> : t}</p>
                   <p class="mt-1 text-small text-subtle">{d}</p>
                 </div>
               </li>
@@ -131,8 +133,8 @@ const NEXT = [
           }
         </ol>
         <hr class="my-7 border-navy-700" />
-        <Checklist items={["NDA available", "No obligation"]} class="text-small" />
-        <p class="mt-6 text-small text-subtle">Prefer email?<br /><a href={`mailto:${EMAIL}`} class="font-semibold text-white underline-offset-4 hover:underline">{EMAIL}</a></p>
+        <ul class="grid gap-2 text-small text-white"><li>✓ <Tbc>NDA available</Tbc></li><li>✓ No obligation</li></ul>
+        <p class="mt-6 text-small text-subtle">Prefer email?<br /><a href={`mailto:${EMAIL}`} class="font-semibold text-white underline-offset-4 hover:underline"><Tbc note="Public email — to be confirmed">{EMAIL}</Tbc></a></p>
       </aside>
     </div>
   </section>

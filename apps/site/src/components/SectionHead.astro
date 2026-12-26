@@ -9,14 +9,15 @@ interface Props {
   lead?: string;
   link?: { href: string; label: string };
   class?: string;
+  highlight?: string;
 }
-const { folio, title, lead, link, class: extra } = Astro.props;
+const { folio, title, lead, link, class: extra, highlight } = Astro.props;
 ---
 
 <div class:list={["mb-12 flex flex-col gap-6 md:flex-row md:items-end md:justify-between lg:mb-14", extra]} data-reveal>
   <div>
     <Folio>{folio}</Folio>
-    <Heading text={title} />
+    <Heading text={title} highlight={highlight} />
     {lead && <p class="mt-4 max-w-[60ch] text-lead text-subtle">{lead}</p>}
   </div>
   {link && <Button href={link.href} variant="ghost" arrow class="shrink-0">{link.label}</Button>}

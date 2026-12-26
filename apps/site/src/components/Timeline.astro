@@ -1,19 +1,19 @@
 ---
-/** The 5-step delivery workflow. Horizontal from md, vertical (rule on the left) on mobile. */
+/** The 6-step delivery workflow as cards with a progress rule that draws in. 3 columns on tablet, 6 on desktop. */
 import { STEPS } from "../data/site.ts";
 ---
 
-<ol class="relative grid gap-8 md:grid-cols-5 md:gap-6" data-reveal>
-  <span class="draw-rule absolute top-0 bottom-0 left-5 w-px bg-line md:top-5 md:right-[10%] md:bottom-auto md:left-[10%] md:h-px md:w-auto" aria-hidden="true"></span>
-  {
-    STEPS.map((s, i) => (
-      <li class="relative flex gap-5 md:flex-col md:items-center md:text-center">
-        <span class="relative grid size-10 shrink-0 place-items-center rounded-full bg-navy text-small font-bold text-white ring-8 ring-surface">{i + 1}</span>
-        <div>
-          <h3 class="text-h4 font-semibold text-heading">{s.name}</h3>
-          <p class="mt-1.5 text-small text-subtle">{s.short}</p>
-        </div>
-      </li>
-    ))
-  }
-</ol>
+<div data-reveal>
+  <ol class="grid gap-4 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
+    {
+      STEPS.map((s, i) => (
+        <li class="lift rounded-xl border border-line bg-card p-6">
+          <span class="text-accent text-h2 leading-none font-bold">{String(i + 1).padStart(2, "0")}</span>
+          <h3 class="mt-5 text-h4 font-semibold text-heading">{s.name}</h3>
+          <p class="mt-2 text-small text-subtle">{s.short}</p>
+        </li>
+      ))
+    }
+  </ol>
+  <div class="draw-rule bg-warm mt-8 h-1 rounded-sm" aria-hidden="true"></div>
+</div>

@@ -11,9 +11,14 @@ interface Props {
   size?: "display" | "h1" | "h2" | "h3" | "h4";
   class?: string;
   id?: string;
+  /** A word or phrase in `text` to emphasise with the warm accent (one per heading, at most). */
+  highlight?: string;
 }
 
-const { text, as = "h2", size = as, class: extra, id } = Astro.props;
+const { text, as = "h2", size = as, class: extra, id, highlight } = Astro.props;
+const titled = titleCase(text);
+const hi = highlight ? titleCase(highlight) : undefined;
+const parts = hi && titled.includes(hi) ? titled.split(hi) : null;
 const Tag = as;
 const styles = {
   display: "text-display font-bold max-w-[18ch]",
@@ -24,4 +29,6 @@ const styles = {
 };
 ---
 
-<Tag id={id} class:list={["text-heading text-balance", styles[size], extra]}>{titleCase(text)}</Tag>
+<Tag id={id} class:list={["text-heading text-balance", styles[size], extra]}>
+  {parts ? <>{parts[0]}<span class="text-accent">{hi}</span>{parts.slice(1).join(hi)}</> : titled}
+</Tag>

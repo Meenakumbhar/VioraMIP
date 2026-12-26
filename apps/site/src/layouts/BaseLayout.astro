@@ -1,6 +1,6 @@
 ---
 import "../styles/global.css";
-import fontLatin from "@fontsource-variable/open-sans/files/open-sans-latin-wght-normal.woff2?url";
+import fontLatin from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
 
 interface Props {
   title: string;
@@ -11,11 +11,11 @@ interface Props {
 
 const { title, description, noindex = false } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);
-const fullTitle = title === "Home" ? "Viora Memories in Prints — Global Creative Design & White-Label Production" : `${title} — Viora Memories in Prints`;
+const fullTitle = title === "Home" ? "Viora Memories in Prints — Creative Design Support for Publishers, Printers & Agencies" : `${title} — Viora Memories in Prints`;
 ---
 
 <!doctype html>
-<html lang="en-GB">
+<html lang="en-US">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />

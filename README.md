@@ -46,3 +46,18 @@ infra/           Caddyfile (production) and Caddyfile.dev
 scripts/         build-output checks
 docs/blueprint   Stage 1 deliverables · docs/mockups  page mockups
 ```
+
+## Deploying on Vercel
+
+Two Vercel projects from this one repo, one per app (Vercel's model is one project per app):
+
+| Project | Root Directory | Domain |
+|---|---|---|
+| site | `apps/site` | `vioramemoriesinprints.com` (add `www` and set it to redirect to the apex) |
+| dashboard | `apps/dashboard` | `dashboard.vioramemoriesinprints.com` |
+
+Each app's `vercel.json` sets the build and the security headers, and replaces `infra/Caddyfile`:
+- the site serves pages without `.html` (`cleanUrls`);
+- the dashboard sends every route to `index.html` so deep links work, and adds `noindex`.
+
+Keep "Include files outside the root directory" on (the default), so the shared `packages/*` are available. The Caddyfile is only for a self-hosted server.

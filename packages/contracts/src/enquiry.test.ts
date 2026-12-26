@@ -18,6 +18,12 @@ describe("EnquiryRequest", () => {
     expect(EnquiryRequest.safeParse(valid).success).toBe(true);
   });
 
+  it("defaults the preferred contact method to email", () => {
+    const r = EnquiryRequest.parse({ ...valid, preferredContact: undefined });
+    expect(r.preferredContact).toBe("email");
+    expect(EnquiryRequest.safeParse({ ...valid, preferredContact: "fax" }).success).toBe(false);
+  });
+
   it("rejects a filled honeypot (bot)", () => {
     expect(EnquiryRequest.safeParse({ ...valid, website: "spam.example" }).success).toBe(false);
   });

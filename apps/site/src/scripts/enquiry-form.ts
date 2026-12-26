@@ -32,6 +32,8 @@ if (form) {
       deadline: opt("deadline"),
       brief: fd.get("brief") as string,
       filesUrl: opt("filesUrl"),
+      preferredContact: opt("preferredContact") ?? "email",
+      phone: opt("phone"),
       consent: true,
       website: opt("website"),
     } as EnquiryRequest;
@@ -42,7 +44,7 @@ if (form) {
       const r = await submitEnquiry(data);
       if (r.viaEmail) {
         submit.disabled = false;
-        status.textContent = "Your email app has opened with your enquiry filled in — press Send there to finish.";
+        status.textContent = "Your email app has opened with your inquiry filled in — press Send there to finish.";
         return;
       }
       location.assign("/contact/thank-you");

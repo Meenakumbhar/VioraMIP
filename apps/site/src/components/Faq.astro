@@ -1,6 +1,7 @@
 ---
 /** FAQ as native <details> (zero JS, keyboard and screen-reader friendly). Emits FAQPage structured data. */
 import Icon from "./Icon.astro";
+import Tbc from "./Tbc.astro";
 import Section from "./Section.astro";
 import SectionHead from "./SectionHead.astro";
 import type { Faq } from "../data/site.ts";
@@ -13,7 +14,7 @@ const { items, theme = "white" } = Astro.props;
 const schema = {
   "@context": "https://schema.org",
   "@type": "FAQPage",
-  mainEntity: items.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+  mainEntity: items.filter((f) => !f.tbc).map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
 };
 ---
 
@@ -27,7 +28,7 @@ const schema = {
             {f.q}
             <Icon name="plus" class="text-subtle transition-transform duration-[var(--duration-ui)] group-open:rotate-45" />
           </summary>
-          <p class="max-w-[64ch] pb-6 text-body">{f.a}</p>
+          <p class="max-w-[64ch] pb-6 text-body">{f.tbc ? <Tbc note="Policy to be confirmed">{f.a}</Tbc> : f.a}</p>
         </details>
       ))
     }

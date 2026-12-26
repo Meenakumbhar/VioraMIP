@@ -9,11 +9,12 @@ import SectionHead from "../components/SectionHead.astro";
 import { DECISION_MAKERS, INDUSTRIES, byKey } from "../data/site.ts";
 ---
 
-<PageLayout title="Industries" description="Design support for newspaper and magazine publishers, commercial printers, agencies, in-house teams, funeral directors and brands worldwide.">
+<PageLayout title="Industries" description="Design support for newspaper publishers, commercial printers, magazine and book publishers, agencies, corporate teams and specialist organizations.">
   <PageHero
     folio="Industries"
     title="Built for the people who keep pages moving."
-    lead="Eight industries we support worldwide — each with its own rhythms, formats and quality standards."
+    highlight="keep pages moving"
+    lead="The industries we support — each with its own deadlines, formats and quality standards. Newspaper publishers and commercial printers are our core focus."
     crumbs={[{ href: "/", label: "Home" }, { label: "Industries" }]}
   />
 
@@ -23,8 +24,11 @@ import { DECISION_MAKERS, INDUSTRIES, byKey } from "../data/site.ts";
       {
         INDUSTRIES.map((ind, i) => (
           <li class="grid gap-3 border-b border-line py-7 lg:grid-cols-12 lg:gap-6">
-            <span class="text-h3 font-bold text-blue lg:col-span-1">{String(i + 1).padStart(2, "0")}</span>
-            <Heading as="h3" text={ind.name} class="lg:col-span-4" />
+            <span class="text-accent text-h2 font-bold lg:col-span-1">{String(i + 1).padStart(2, "0")}</span>
+            <div class="lg:col-span-4">
+              {i < 2 && <Chip variant="tag" class="mb-2">Core focus</Chip>}
+              <Heading as="h3" text={ind.name} />
+            </div>
             <p class="text-subtle lg:col-span-4">{ind.needs}</p>
             <ul class="flex flex-col gap-1.5 lg:col-span-3">
               {ind.services.map((k) => (

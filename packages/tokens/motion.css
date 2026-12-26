@@ -21,9 +21,10 @@
 .hero-draw { transform-origin: left; animation: draw-x 700ms var(--ease-out) both; animation-delay: var(--d, 0ms); }
 
 /* Scroll reveal: below-the-fold only. Content stays visible without JS:
-   the hidden state applies only once the reveal script has added .js-reveal to <html>.
+   the hidden state applies only to blocks the reveal script has marked .reveal-wait (below the fold).
+   Marking blocks, not <html>, keeps the style recalculation to those blocks (home TBT 350 → ~70 ms).
    The children of a revealed block come in one after another (stagger). */
-.js-reveal [data-reveal]:not(.is-revealed) > * {
+.reveal-wait > * {
   opacity: 0;
   transform: translateY(32px);
 }
@@ -39,7 +40,7 @@
 [data-reveal] > :nth-child(n + 6) { transition-delay: 450ms; }
 
 /* Timeline: the connecting rule draws across once the steps come into view. */
-.js-reveal [data-reveal]:not(.is-revealed) > .draw-rule { opacity: 1; transform: scale(0); }
+.reveal-wait > .draw-rule { opacity: 1; transform: scale(0); }
 [data-reveal] > .draw-rule { transform-origin: top left; transition: transform 900ms var(--ease-out) 150ms; }
 
 /* Marquee (industries strip): desktop only, pauses on hover and when off-screen. */
@@ -97,11 +98,13 @@
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
+    transition-delay: 0s !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-  .js-reveal [data-reveal]:not(.is-revealed) > *,
-  .js-reveal [data-reveal]:not(.is-revealed) > .draw-rule {
+  .reveal-wait > *,
+  .reveal-wait > .draw-rule {
     opacity: 1;
     transform: none;
   }

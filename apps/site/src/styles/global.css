@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@import "@fontsource-variable/open-sans/wght.css";
+@import "@fontsource-variable/inter/wght.css";
 @import "@viora/tokens/tokens.css";
 @import "@viora/tokens/motion.css";
 
@@ -29,6 +29,51 @@
 }
 @media (min-width: 64rem) {
   :root { --gutter: 2.5rem; }
+}
+
+/* Warm accent (Option B): the logo-feather gradient, used sparingly (≤5% of a page). */
+@utility bg-warm {
+  background-image: linear-gradient(135deg, var(--color-plum), var(--color-coral) 60%, var(--color-gold));
+}
+/* Highlighted heading words and big numbers. On navy: coral→gold; on light sections: plum→deep coral (AA on white). */
+@utility text-accent {
+  background-image: linear-gradient(90deg, var(--color-plum), var(--color-coral-deep));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  [data-theme="navy"] & {
+    background-image: linear-gradient(90deg, var(--color-coral), var(--color-gold));
+  }
+}
+/* Navy hero/section glow + faint grid (static: no paint cost after load). */
+@utility glow-navy {
+  position: relative;
+  isolation: isolate;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background:
+      radial-gradient(55% 70% at 80% 35%, rgb(52 120 200 / 0.42), transparent 70%),
+      radial-gradient(40% 55% at 5% 100%, rgb(224 133 106 / 0.16), transparent 70%);
+  }
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background-image: linear-gradient(rgb(255 255 255 / 0.035) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / 0.035) 1px, transparent 1px);
+    background-size: 64px 64px;
+    mask-image: radial-gradient(70% 80% at 70% 40%, #000, transparent);
+  }
+}
+
+/* Skip rendering work for sections that start off-screen until they're scrolled near (big win on long pages).
+   Sections with an id are excluded so in-page anchor jumps land exactly. */
+main > section:not(:first-child):not([id]) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 900px;
 }
 
 .skip-link {

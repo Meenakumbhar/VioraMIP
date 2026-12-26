@@ -1,0 +1,23 @@
+---
+/**
+ * Marks a fact that the business hasn't confirmed yet (reply time, NDA, location, regions, email…).
+ * It shows as a dashed amber highlight on the page so it's easy to find and confirm before launch.
+ * To publish a fact as confirmed, remove the <Tbc> wrapper; `grep -r "<Tbc" src` lists what's left.
+ */
+interface Props {
+  note?: string;
+}
+const { note = "To be confirmed" } = Astro.props;
+---
+
+<mark class="tbc" title={note}><slot /></mark>
+
+<style>
+  .tbc {
+    background: rgb(228 168 92 / 0.18);
+    color: var(--surface-heading); /* full-strength text keeps contrast on the tinted background */
+    border-bottom: 1.5px dashed var(--color-gold);
+    border-radius: 3px;
+    padding: 0 0.15em;
+  }
+</style>

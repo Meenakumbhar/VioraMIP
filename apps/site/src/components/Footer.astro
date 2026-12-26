@@ -2,6 +2,7 @@
 import Button from "./Button.astro";
 import Logo from "./Logo.astro";
 import { ALL_SERVICES, CLIENT_LOGIN, COMPANY, EMAIL } from "../data/site.ts";
+import Tbc from "./Tbc.astro";
 
 const cols = [
   { title: "Services", links: ALL_SERVICES.map((s) => ({ href: s.href, label: s.short })) },
@@ -46,8 +47,8 @@ const linkCls = "text-small text-muted-on-navy hover:text-white hover:underline 
       <div class="lg:col-span-3">
         <h2 class="text-folio font-semibold text-white uppercase">Contact</h2>
         <ul class="mt-4 grid gap-2.5 text-small text-muted-on-navy">
-          <li><a href={`mailto:${EMAIL}`} class={linkCls}>{EMAIL}</a></li>
-          <li>Reply within 24 hours · NDA available</li>
+          <li><a href={`mailto:${EMAIL}`} class={linkCls}><Tbc note="Public email — to be confirmed">{EMAIL}</Tbc></a></li>
+          <li><Tbc>Reply within 24 hours · NDA available</Tbc></li>
           <li>India-based hub serving North America, the UK &amp; Ireland, Europe, Asia-Pacific and the Middle East</li>
         </ul>
       </div>

@@ -1,5 +1,5 @@
 ---
-/** Section label: uppercase text with a short blue bar. Text is navy/white (not blue) so it passes contrast on every theme. */
+/** Section label: uppercase text with a short warm-gradient bar. Text is navy/white so it passes contrast on every theme. */
 interface Props {
   class?: string;
 }
@@ -7,6 +7,6 @@ const { class: extra } = Astro.props;
 ---
 
 <p class:list={["mb-4 flex items-center gap-2.5 text-folio font-semibold uppercase text-heading", extra]}>
-  <span class="h-[3px] w-6 shrink-0 rounded-sm bg-blue" aria-hidden="true"></span>
+  <span class="bg-warm h-[3px] w-7 shrink-0 rounded-sm" aria-hidden="true"></span>
   <slot />
 </p>

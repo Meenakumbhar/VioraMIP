@@ -7,14 +7,16 @@ import Icon from "../components/Icon.astro";
 import PageHero from "../components/PageHero.astro";
 import Section from "../components/Section.astro";
 import SectionHead from "../components/SectionHead.astro";
-import { COMPANY, PILLARS, REGIONS, WHY } from "../data/site.ts";
+import Tbc from "../components/Tbc.astro";
+import { PILLARS, REGIONS, WHY } from "../data/site.ts";
 ---
 
-<PageLayout title="About" description={`${COMPANY} is an India-based creative design and production-support business serving publishers, printers, agencies and brands worldwide.`}>
+<PageLayout title="About" description="Viora Memories in Prints is a Managing Director-led creative design studio supporting publishers, printers, agencies and businesses internationally.">
   <PageHero
     folio="About Viora"
-    title="An extension of your creative operation."
-    lead={`${COMPANY} is an India-based creative design and production-support business serving organisations worldwide.`}
+    title="A creative design partner working behind the scenes."
+    highlight="behind the scenes"
+    lead="A Managing Director-led design studio supporting publishers, printers, agencies and businesses with publication design, print artwork and digital creative."
     crumbs={[{ href: "/", label: "Home" }, { label: "About" }]}
   />
 
@@ -22,24 +24,24 @@ import { COMPANY, PILLARS, REGIONS, WHY } from "../data/site.ts";
     <div class="grid gap-12 lg:grid-cols-12" data-reveal>
       <div class="lg:col-span-7">
         <Folio>Our foundation</Folio>
-        <Heading text="Specialist publishing roots. Broad creative capability." />
-        <p class="mt-6 text-lead">We provide outsourced design capacity for recurring publications, business communications and individual creative projects.</p>
-        <p class="mt-4 text-subtle">Our foundation combines specialist publishing and print-design expertise, broader creative design services and flexible white-label collaboration. Clients use Viora as an external design partner or as an extension of their own operation — from a single design requirement to an ongoing creative partnership.</p>
+        <Heading text="From specialist stationery to publication and digital design." />
+        <p class="mt-6 text-lead">Viora began in specialist funeral and memorial stationery — work that demands care, accuracy and respect for deadlines.</p>
+        <p class="mt-4 text-subtle">That discipline now supports a much wider range of clients: newspaper and magazine publishers, commercial printers, agencies and corporate teams. Clients use Viora as an external design partner or as an extension of their own team — from a single project to an ongoing partnership.</p>
       </div>
-      <blockquote class="border-l-4 border-blue pl-7 lg:col-span-5">
+      <blockquote class="border-l-4 border-coral pl-7 lg:col-span-5">
         <Folio>Our mission</Folio>
-        <p class="text-h3 leading-snug font-semibold text-heading">To help businesses worldwide manage and scale their creative production through reliable, flexible and cost-effective design partnerships.</p>
+        <p class="text-h3 leading-snug font-semibold text-heading">To give publishers, printers and businesses dependable design capacity — so their teams can deliver more without adding to their workload.</p>
       </blockquote>
     </div>
   </Section>
 
   <Section theme="offwhite">
-    <SectionHead folio="Our proposition" title="One creative partner. A connected design ecosystem." />
+    <SectionHead folio="Our proposition" title="Your projects. Your standards. Our creative team." highlight="Our creative team" />
     <div class="grid gap-10 md:grid-cols-3" data-reveal>
       {
         PILLARS.map((p, i) => (
           <div class="border-t-2 border-navy pt-6">
-            <p class="text-h3 font-bold text-blue">0{i + 1}</p>
+            <p class="text-accent text-h2 leading-none font-bold">0{i + 1}</p>
             <Heading as="h3" text={p.name} class="mt-3" />
             <p class="mt-2.5 text-subtle">{p.text}</p>
           </div>
@@ -54,7 +56,7 @@ import { COMPANY, PILLARS, REGIONS, WHY } from "../data/site.ts";
       {
         WHY.map((w, i) => (
           <li class="border-t border-line pt-5">
-            <span class="text-small font-bold text-blue">0{i + 1}</span>
+            <span class="text-accent text-h3 font-bold">0{i + 1}</span>
             <p class="mt-2 text-h4 font-semibold text-heading">{w}</p>
           </li>
         ))
@@ -66,11 +68,11 @@ import { COMPANY, PILLARS, REGIONS, WHY } from "../data/site.ts";
     <div class="grid gap-10 lg:grid-cols-12" data-reveal>
       <div class="lg:col-span-5">
         <Folio>Global delivery</Folio>
-        <Heading text="Worldwide reach. One connected team." />
-        <p class="mt-5 text-lead text-subtle">Our India-based operational hub collaborates remotely with clients across international markets.</p>
+        <Heading text="International clients. One connected team." />
+        <p class="mt-5 text-lead text-subtle">Our <Tbc>India-based</Tbc> team collaborates remotely with clients in the United States, the United Kingdom and other international markets.</p>
       </div>
       <ul class="flex flex-wrap content-start gap-2.5 lg:col-span-7">
-        {REGIONS.map((r) => <li class="inline-flex h-10 items-center gap-2 rounded-pill border border-line bg-card px-4 font-semibold text-heading"><Icon name="globe" size={16} class="text-blue" />{r}</li>)}
+        {REGIONS.map((r) => <li class="inline-flex h-10 items-center gap-2 rounded-pill border border-line bg-card px-4 font-semibold text-heading"><Icon name="globe" size={16} class="text-blue" /><Tbc note="Regions served — to be confirmed">{r}</Tbc></li>)}
         <li class="inline-flex h-10 items-center px-2 text-subtle">and other international markets</li>
       </ul>
     </div>

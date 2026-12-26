@@ -1,27 +1,36 @@
 ---
 import Button from "./Button.astro";
-import Card from "./Card.astro";
-import Checklist from "./Checklist.astro";
-import Folio from "./Folio.astro";
 import Heading from "./Heading.astro";
-import Section from "./Section.astro";
+import Tbc from "./Tbc.astro";
 import { EMAIL } from "../data/site.ts";
 ---
 
-<Section theme="navy">
-  <div class="grid items-center gap-12 lg:grid-cols-12" data-reveal>
-    <div class="lg:col-span-7">
-      <Folio>Partner with us</Folio>
-      <Heading text="More creative capacity. Less operational pressure." />
-      <p class="mt-5 mb-8 max-w-[52ch] text-lead text-subtle">Tell us about your publication, campaign or workload. We'll come back with a clear scope and quote.</p>
-      <div class="flex flex-wrap items-center gap-x-5 gap-y-3">
-        <Button href="/contact" size="lg">Request a quote</Button>
-        <span class="text-small text-subtle">or email <a href={`mailto:${EMAIL}`} class="font-semibold text-link underline-offset-4 hover:underline">{EMAIL}</a></span>
+<section data-theme="white" class="pb-[var(--section-pad)]" aria-label="Discuss a project">
+  <div class="container-page">
+    <div data-theme="navy" class="cta-glow relative grid items-center gap-10 overflow-hidden rounded-[2rem] px-6 py-14 md:px-14 lg:grid-cols-12 lg:py-18" data-reveal>
+      <div class="lg:col-span-7">
+        <Heading text="Tell us what you need. We'll come back with a clear scope." highlight="clear scope" />
+        <p class="mt-5 mb-8 max-w-[52ch] text-lead text-subtle">Share your formats, volumes and deadlines — for a single project, overflow support or an ongoing partnership.</p>
+        <div class="flex flex-wrap items-center gap-x-5 gap-y-3">
+          <Button href="/contact" size="lg">Discuss a project</Button>
+          <span class="text-small text-subtle">or email <a href={`mailto:${EMAIL}`} class="font-semibold text-link underline-offset-4 hover:underline"><Tbc note="Public email — to be confirmed">{EMAIL}</Tbc></a></span>
+        </div>
       </div>
+      <ul class="grid gap-3 rounded-xl border border-white/15 bg-white/[0.06] p-7 text-body font-semibold text-white lg:col-span-5">
+        <li>✓ <Tbc>Reply within 24 hours</Tbc></li>
+        <li>✓ <Tbc>NDA available for every engagement</Tbc></li>
+        <li>✓ Scope, schedule and revisions agreed up front</li>
+        <li>✓ Work delivered under your brand</li>
+      </ul>
     </div>
-    <Card class="lg:col-span-5">
-      <Heading as="h3" size="h4" text="What to expect" class="mb-4" />
-      <Checklist items={["Reply within 24 hours", "NDA available for every engagement", "Scope, turnaround and revisions agreed up front", "Collaboration across your time zone"]} />
-    </Card>
   </div>
-</Section>
+</section>
+
+<style>
+  .cta-glow {
+    background:
+      radial-gradient(50% 80% at 100% 0%, rgb(224 133 106 / 0.32), transparent 70%),
+      radial-gradient(50% 80% at 0% 100%, rgb(52 120 200 / 0.45), transparent 70%),
+      var(--color-navy);
+  }
+</style>

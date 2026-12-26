@@ -17,16 +17,17 @@ export function mailtoFor(d: EnquiryRequest) {
     `Name: ${d.name}`,
     `Email: ${d.email}`,
     `Company: ${d.company} (${d.country})`,
-    `Organisation: ${d.organisationType}`,
+    `Organization: ${d.organisationType}`,
     `Services: ${d.services.join(", ")}`,
     `Engagement: ${d.engagement}`,
     d.volume && `Volume: ${d.volume}`,
     d.deadline && `Deadline: ${d.deadline}`,
     d.filesUrl && `Files: ${d.filesUrl}`,
+    `Preferred contact: ${d.preferredContact}${d.phone ? ` (${d.phone})` : ""}`,
     "",
     d.brief,
   ].filter((l) => typeof l === "string").join("\n"); // drops the optional lines that are absent
-  return `mailto:${EMAIL}?subject=${encodeURIComponent(`Quote request — ${d.company}`)}&body=${encodeURIComponent(body)}`;
+  return `mailto:${EMAIL}?subject=${encodeURIComponent(`Project inquiry — ${d.company}`)}&body=${encodeURIComponent(body)}`;
 }
 
 export async function submitEnquiry(data: EnquiryRequest): Promise<EnquiryAccepted & { viaEmail?: true }> {

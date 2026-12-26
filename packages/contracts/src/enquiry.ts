@@ -17,6 +17,8 @@ export const EnquiryRequest = z.object({
   deadline: z.iso.date().optional(),
   brief: z.string().trim().min(20, "Tell us a little more (at least 20 characters)").max(5000),
   filesUrl: z.url({ protocol: /^https$/, message: "Use a secure https:// link" }).optional(),
+  preferredContact: z.enum(["email", "phone", "video_call"]).default("email"),
+  phone: z.string().trim().max(40).optional(),
   consent: z.literal(true, "Please agree so we can reply"),
   /** Honeypot: real people never fill this in. */
   website: z.string().max(0).optional(),

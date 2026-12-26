@@ -14,12 +14,14 @@ interface Props {
   crumbs?: { href?: string; label: string }[];
   ctas?: boolean;
   display?: boolean;
+  /** Word or phrase in the title to emphasise with the warm accent. */
+  highlight?: string;
 }
-const { folio, title, lead, crumbs, ctas = true, display = false } = Astro.props;
+const { folio, title, lead, crumbs, ctas = true, display = false, highlight } = Astro.props;
 const hasVisual = Astro.slots.has("visual");
 ---
 
-<section data-theme="navy" class="pt-14 pb-20 lg:pt-20 lg:pb-24">
+<section data-theme="navy" class="glow-navy overflow-hidden pt-14 pb-20 lg:pt-20 lg:pb-28">
   <div class="container-page grid items-center gap-12 lg:grid-cols-12">
     <div class:list={[hasVisual ? "lg:col-span-7" : "lg:col-span-9"]}>
       {
@@ -37,14 +39,14 @@ const hasVisual = Astro.slots.has("visual");
         )
       }
       <div class="hero-fade"><Folio>{folio}</Folio></div>
-      <div class="hero-rise" style="--d: 60ms"><Heading as="h1" size={display ? "display" : "h1"} text={title} /></div>
-      <div class="hero-draw mt-7 h-1 w-24 rounded-sm bg-blue" style="--d: 300ms" aria-hidden="true"></div>
+      <div class="hero-rise" style="--d: 60ms"><Heading as="h1" size={display ? "display" : "h1"} text={title} highlight={highlight} /></div>
+      <div class="hero-draw bg-warm mt-7 h-1 w-24 rounded-sm" style="--d: 300ms" aria-hidden="true"></div>
       <p class="hero-fade mt-7 max-w-[58ch] text-lead text-subtle" style="--d: 240ms">{lead}</p>
       {
         ctas && (
           <div class="hero-fade mt-9 flex flex-wrap gap-4" style="--d: 380ms">
             <slot name="ctas">
-              <Button href="/contact" size="lg">Request a quote</Button>
+              <Button href="/contact" size="lg">Discuss a project</Button>
               <Button href="/services" variant="secondary" size="lg" arrow>Explore services</Button>
             </slot>
           </div>

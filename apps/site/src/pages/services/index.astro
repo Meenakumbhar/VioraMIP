@@ -15,7 +15,7 @@ const all = [...SERVICES, { ...WHITE_LABEL, slug: "white-label" }];
 ---
 
 <PageLayout title="Design Services" description="Seven design service areas — publication, creative, print, digital, branding, specialist stationery and white-label — delivered remotely in your formats, to your deadlines.">
-  <PageHero folio="Services" title="Design services across print, digital and publishing." lead="Seven service areas, one partner — delivered remotely in your formats, to your deadlines." crumbs={[{ href: "/", label: "Home" }, { label: "Services" }]} />
+  <PageHero folio="Services" title="Design services across publication, print and digital." highlight="publication, print and digital" lead="Seven service areas, one partner — delivered remotely in your formats, to your deadlines." crumbs={[{ href: "/", label: "Home" }, { label: "Services" }]} />
 
   <nav aria-label="Service categories" data-theme="white" class="top-16 z-40 border-b border-line lg:sticky lg:top-[72px]">
     <ul class="container-page flex snap-x gap-2.5 overflow-x-auto py-4">
@@ -24,7 +24,7 @@ const all = [...SERVICES, { ...WHITE_LABEL, slug: "white-label" }];
         all.map((s) => (
           <li class="shrink-0 snap-start">
             <a href={`#${s.slug}`} class="inline-flex h-8 items-center rounded-pill border border-line px-3 text-small font-semibold text-heading hover:border-input-border">
-              {s.key} · {s.short}
+              {s.short}
             </a>
           </li>
         ))
@@ -37,13 +37,13 @@ const all = [...SERVICES, { ...WHITE_LABEL, slug: "white-label" }];
       <Section theme={i % 2 ? "offwhite" : "white"} id={s.slug} class="scroll-mt-36">
         <div class="grid gap-10 lg:grid-cols-12" data-reveal>
           <div class="lg:col-span-5">
-            <Folio>{s.key} — {s.key === "A" ? "Our specialism" : "Service"}</Folio>
+            <Folio>{String(i + 1).padStart(2, "0")} — {s.key === "A" ? "Our specialty" : "Service"}</Folio>
             <Heading text={s.name} size="h2" />
             <p class="mt-4 mb-7 text-lead text-subtle">{s.summary}</p>
             <Button href={s.href} variant="ghost" arrow>Explore {s.short.toLowerCase()}</Button>
           </div>
           <div class="lg:col-span-7">
-            <ServiceImage service={s.key} height={260} />
+            <ServiceImage service={s.key} height={300} />
             <ul class="mt-6 gap-x-8 md:columns-2">
               {s.deliverables.map((d) => (
                 <li class="break-inside-avoid border-b border-line py-3 text-small text-body">{d}</li>

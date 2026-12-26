@@ -1,0 +1,70 @@
+---
+/**
+ * Home hero visual: a collage of illustrative design pieces (Option B). HTML/CSS only, so it costs
+ * no image bytes and isn't the LCP element. Neutral names only, labelled "Illustrative concept".
+ * Reuses the work-piece styles from ServiceImage (.art …); sizes are in em and scale with the viewport.
+ */
+const lines = (n: number) => Array.from({ length: n });
+---
+
+<div class="art collage" role="img" aria-label="Illustrative concept: a newspaper front page, social media tiles, a brand kit and a business card">
+  <div class="pc" style="left:0;top:6%;transform:rotate(-5deg)">
+    <div class="paper">
+      <div class="mast">Your <i>Masthead</i></div>
+      <div class="rule2"></div>
+      <div class="ln head"></div><div class="ln head s"></div>
+      <div class="pgrid"><div class="photo"></div><div class="txt">{lines(6).map(() => <div class="ln" />)}</div></div>
+      <div class="cols">{lines(3).map(() => <div class="col">{lines(3).map(() => <div class="ln" />)}</div>)}</div>
+    </div>
+  </div>
+  <div class="pc" style="right:-2%;top:-4%;transform:rotate(4deg)">
+    <div class="social">
+      <div class="t navy"><b>New<br />Season</b></div><div class="t grad"></div><div class="t coral"><b>−30%</b></div>
+      <div class="t off"></div><div class="t blue"><b>Live<br />Now</b></div><div class="t deep"></div>
+    </div>
+  </div>
+  <div class="pc" style="right:3%;bottom:6%;transform:rotate(-2deg)">
+    <div class="brand">
+      <div class="bk-logo">Y</div>
+      <div class="sw"><i class="navy"></i><i class="blue"></i><i class="tint"></i><i class="coral"></i></div>
+      <div class="bk-type"><b>Aa</b><span>Primary typeface</span></div>
+    </div>
+  </div>
+  <div class="pc" style="left:4%;bottom:2%;transform:rotate(6deg)">
+    <div class="bcard"><span class="dot"></span><b>Your Brand</b><div class="ln"></div><div class="ln s"></div></div>
+  </div>
+  <div class="badge" style="left:50%;top:50%">
+    <span class="bg-warm">✓</span>
+    <div><b>Proof approved</b><small>Weekly edition · 8 pages</small></div>
+  </div>
+  <span class="concept" aria-hidden="true">Illustrative concept</span>
+</div>
+
+<style>
+  .collage {
+    background: none;
+    overflow: visible;
+    contain: none;
+    height: 26em;
+    font-size: clamp(11px, 1.45vw, 20px);
+  }
+  .pc { position: absolute; }
+  .pc > * { box-shadow: 0 1.6em 3em -1em rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.06); }
+  .collage .paper { width: 15em; }
+  .collage .social { grid-template-columns: repeat(3, 4em); }
+  .badge {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    padding: 0.6em 0.9em;
+    border-radius: 0.8em;
+    background: #fff;
+    box-shadow: 0 1.2em 2.4em -0.8em rgb(0 0 0 / 0.5);
+    color: var(--color-navy);
+  }
+  .badge span { display: grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: 50%; color: #fff; font: 700 0.8em/1 var(--font-sans); }
+  .badge b { display: block; font: 700 0.7em/1.3 var(--font-sans); }
+  .badge small { display: block; font: 500 0.6em/1.3 var(--font-sans); color: var(--color-muted); }
+  .collage .concept { left: auto; right: 0; bottom: -0.5rem; }
+</style>

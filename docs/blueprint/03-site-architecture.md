@@ -1,6 +1,8 @@
 # 03 · Site Architecture
 
 > Stage 1 blueprint · Status: **awaiting approval**
+>
+> Superseded in part by [09](09-roles-admin-backend-plan.md) §3 (2026-12-27): there is no scoping stage and no client acceptance before design starts.
 
 Two surfaces on **one server**, separated by hostname:
 
@@ -118,7 +120,7 @@ submitted → scoping → in_design → proof_ready ⇄ changes_requested → ap
 | `scoping` | Scope (quote, deliverables, deadline, revision allowance agreed) | Client (accept the scope) / staff |
 | `in_design` | Design | Staff |
 | `proof_ready` | Review | Client |
-| `changes_requested` | Review (revision round n of N) | Staff |
+| `changes_requested` | Review (changes, no limit) | Staff |
 | `approved` | Review complete; final files uploaded | Staff |
 | `printing` *(optional)* | In print; **client downloads unlock here** | Staff (mark delivered) |
 | `delivered` | Handover (final files) | Client (download) |
@@ -156,7 +158,7 @@ Clients can download files only once a job is `printing`, `delivered` or `closed
 | `/queue` | Incoming requests (`submitted` and `scoping`) to triage |
 | `/board` | Kanban of active jobs by status |
 | `/clients` | Client organisations list *(admin)* |
-| `/clients/:clientId` | Client detail: contacts, agreement (engagement model, revision allowance, standard turnaround, white-label notes), jobs |
+| `/clients/:clientId` | Client detail: contacts, agreement (engagement model, standard turnaround, white-label notes), jobs |
 | `/team` | Team members and invites *(admin)* |
 | `/settings` | Service catalogue, file limits, email templates *(admin; mostly phase B)* |
 

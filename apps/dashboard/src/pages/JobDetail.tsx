@@ -1,81 +1,148 @@
 import { getRouteApi, Link } from "@tanstack/react-router";
-import { canClientDownload, SERVICE_LABEL, type FileRef, type Job, type JobStatus, type ServiceCategory } from "@viora/contracts";
+import { can, canClientDownload, SERVICE_LABEL, type FileRef, type Job, type JobStatus, type Permission, type Proof, type Role, type ServiceCategory } from "@viora/contracts";
 import { useRef, useState, type FormEvent } from "react";
-import { useAcceptScope, useActivity, useCancelJob, useJob, useJobFiles, useMe, useMessages, usePatchJob, usePostMessage, useProofs, useTeam, useUploadFiles, useUploadProof } from "../api.ts";
+import { useActivity, useCancelJob, useComments, useDesigners, useJob, useJobFiles, useMe, useMessages, usePatchJob, usePostMessage, useProofs, useTeam, useUploadFiles, useUploadProof } from "../api.ts";
+import { AssignFields, local } from "../components/AssignFields.tsx";
 import { ActivityFeed } from "../components/Activity.tsx";
+import { ProofCheckActions, ProofDecision, ProofViewer, versionName } from "../components/ProofViewer.tsx";
 import { Button } from "../components/ui/Button.tsx";
 import { Dialog } from "../components/ui/Dialog.tsx";
 import { SelectField, TextArea, TextField } from "../components/ui/Field.tsx";
 import { Avatar, Panel } from "../components/ui/Panel.tsx";
-import { Empty, ErrorState, FormError, Loading, PageHeader } from "../components/ui/States.tsx";
+import { Empty, ErrorState, FormError, Loading } from "../components/ui/States.tsx";
 import { StatusBadge } from "../components/ui/StatusBadge.tsx";
 import { downloadFile } from "../lib/http.ts";
-import { fmtDate, fmtRelative, fmtSize, isOverdue } from "../lib/format.ts";
+import { fmtDate, fmtDue, fmtSize, isOverdue } from "../lib/format.ts";
+import { STAGE_INDEX } from "../lib/stages.ts";
 
 const route = getRouteApi("/authed/shell/jobs/$jobId");
-const TABS = ["overview", "proofs", "files", "messages", "activity"] as const;
+const TABS = ["proof", "brief", "files", "messages", "activity"] as const;
+type Tab = (typeof TABS)[number];
 
 export default function JobDetail() {
   const { jobId } = route.useParams();
-  const { tab = "overview" } = route.useSearch();
+  const search = route.useSearch();
   const me = useMe();
   const q = useJob(jobId);
   const proofs = useProofs(jobId);
+  const files = useJobFiles(jobId);
   const messages = useMessages(jobId);
-  if (q.isPending) return <Loading />;
+  if (q.isPending || proofs.isPending) return <Loading />;
   if (q.isError) return <ErrorState error={q.error} retry={q.refetch} />;
+  if (proofs.isError) return <ErrorState error={proofs.error} retry={proofs.refetch} />;
   const j = q.data;
+  const versions = proofs.data.items; // newest first
   const staff = me.role !== "client";
   const tz = me.timeZone;
-  const counts: Partial<Record<(typeof TABS)[number], number>> = { proofs: proofs.data?.items.length ?? 0, messages: messages.data?.items.length ?? 0 };
+  // Clients land on the proof, and so does a proofreader with one to check; the rest of the studio lands on the brief, next to its job controls.
+  const tab = TABS.find((t) => t === search.tab) ?? (versions.length && (!staff || (j.status === "internal_check" && me.role === "proofreader")) ? "proof" : "brief");
+  const proof = versions.find((p) => p.id === search.proof) ?? versions[0];
+  const counts: Partial<Record<Tab, number>> = { files: files.data?.items.length, messages: messages.data?.items.length };
+  const facts = [
+    staff && j.organisation.name,
+    [j.brief.quantity, j.brief.format].filter(Boolean).join(", ") || j.service.name,
+    !j.assignee ? "Not yet assigned" : staff ? `Designer ${j.assignee.name}` : j.assignee.name,
+    j.proofreader && `Proofreader ${j.proofreader.name}`,
+  ].filter(Boolean);
+  const decides = can(me.role, "proofs.decide") || can(me.role, "proofs.decideOnBehalf");
+  const late = isOverdue(j.dueAt, j.status);
+  const finished = ["delivered", "closed", "cancelled"].includes(j.status);
 
   return (
     <>
-      <PageHeader crumb={<Link to="/jobs" className="hover:underline">Jobs</Link>} title={j.title} action={<StatusBadge status={j.status} />} />
-      <p className="-mt-4 mb-6 flex flex-wrap gap-x-4 gap-y-1 text-small text-muted">
-        <span className="font-semibold text-navy">{j.number}</span>
-        {staff && <span>{j.organisation.name}</span>}
-        <span>{j.service.name}</span>
-        <span className={isOverdue(j.dueAt, j.status) ? "font-semibold text-danger" : ""}>Due {fmtDate(j.dueAt, tz)}</span>
-        <span>
-          Revisions {j.revisions.used} of {j.revisions.allowed}
-        </span>
-        {j.priority === "urgent" && <span className="font-semibold text-danger">Urgent</span>}
-        <span>{j.assignee ? `Assigned to ${j.assignee.name}` : "Not yet assigned"}</span>
-      </p>
-
-      <div className="grid items-start gap-6 lg:grid-cols-3">
-        <div className="min-w-0 lg:col-span-2">
-          <nav className="mb-4 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-rule" aria-label="Job sections">
-            {TABS.map((t) => (
-              <Link
-                key={t}
-                to="/jobs/$jobId"
-                params={{ jobId }}
-                search={{ tab: t }}
-                className={`border-b-2 px-4 py-2.5 text-small font-semibold whitespace-nowrap capitalize hover:text-navy ${tab === t ? "border-blue text-navy" : "border-transparent text-muted"}`}
-              >
-                {t}
-                {counts[t] ? ` (${counts[t]})` : ""}
-              </Link>
-            ))}
-          </nav>
-          {tab === "overview" && <OverviewTab j={j} />}
-          {tab === "proofs" && <ProofsTab jobId={jobId} tz={tz} />}
-          {tab === "files" && <FilesTab jobId={jobId} tz={tz} canDownload={staff || canClientDownload(j.status)} />}
-          {tab === "messages" && <MessagesTab jobId={jobId} myId={me.id} tz={tz} />}
-          {tab === "activity" && <ActivityTab jobId={jobId} />}
+      <div className="border-b border-rule bg-white px-4 pt-5 lg:px-7">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              <h1 className="text-[1.375rem] leading-tight font-semibold tracking-tight text-navy">{j.title}</h1>
+              <StatusBadge status={j.status} client={!staff} />
+              {j.priority === "urgent" && <span className="text-small font-semibold text-danger">Urgent</span>}
+            </div>
+            <p className="mt-1.5 text-small text-muted">
+              {facts.join(" · ")} ·{" "}
+              <span className={late ? "font-semibold text-danger" : finished ? "" : "font-semibold text-warning"}>
+                {late ? "Overdue, was due" : "Due"} {fmtDue(j.dueAt, tz)}
+              </span>
+            </p>
+          </div>
+          {/* Only beside the version it applies to: you decide on what you're looking at. */}
+          {decides && tab === "proof" && proof && proof === versions[0] && !proof.decision && j.status === "proof_ready" && <ProofDecision key={proof.id} proof={proof} onBehalf={staff} />}
+          {tab === "proof" && proof && proof === versions[0] && j.status === "internal_check" && can(me.role, "proofs.check") && <ProofCheckActions key={proof.id} proof={proof} />}
         </div>
-        <aside className="grid gap-6 max-lg:row-start-1">
-          <NextStep j={j} latestProofId={proofs.data?.items[0]?.id} staff={staff} />
-          {staff && <StaffActions j={j} isAdmin={me.role === "admin"} />}
-        </aside>
+        <Progress j={j} staff={staff} />
+        <nav className="mt-4 -mb-px flex gap-6 overflow-x-auto overflow-y-hidden" aria-label="Job sections">
+          {TABS.map((t) => (
+            <Link
+              key={t}
+              to="/jobs/$jobId"
+              params={{ jobId }}
+              search={{ tab: t }}
+              replace
+              resetScroll={false}
+              aria-current={tab === t ? "page" : undefined}
+              className="border-b-2 border-transparent py-2.5 text-small whitespace-nowrap text-muted capitalize hover:text-navy aria-[current=page]:border-navy aria-[current=page]:font-semibold aria-[current=page]:text-navy"
+            >
+              {t}
+              {counts[t] ? <span className="tabular-nums"> {counts[t]}</span> : ""}
+            </Link>
+          ))}
+        </nav>
       </div>
+
+      {tab === "proof" ? (
+        proof && !proof.file ? (
+          <PastProofs proofs={versions} tz={tz} jobId={jobId} />
+        ) : proof ? (
+          <ProofViewer j={j} proofs={versions} proof={proof} />
+        ) : (
+          <Empty title="No proofs yet">The first proof appears here when the studio uploads it.</Empty>
+        )
+      ) : (
+        <div className="mx-auto grid w-full max-w-[90rem] items-start gap-5 p-4 lg:grid-cols-3 lg:p-7">
+          <div className="min-w-0 lg:col-span-2">
+            {tab === "brief" && <BriefTab j={j} />}
+            {tab === "files" && <FilesTab jobId={jobId} tz={tz} canDownload={staff || canClientDownload(j.status)} closed={j.status === "closed"} />}
+            {tab === "messages" && <MessagesTab jobId={jobId} myId={me.id} tz={tz} />}
+            {tab === "activity" && <ActivityTab jobId={jobId} />}
+          </div>
+          <aside className="grid gap-5 max-lg:row-start-1" aria-label="Job actions">
+            <NextStep j={j} staff={staff} />
+            {(can(me.role, "jobs.manage") || (can(me.role, "jobs.work") && DESIGN_WORK.includes(j.status))) && <StaffActions j={j} manage={can(me.role, "jobs.manage")} />}
+          </aside>
+        </div>
+      )}
     </>
   );
 }
 
-function OverviewTab({ j }: { j: Job }) {
+const STEPS = ["Submitted", "In design", "Review", "Approved", "Printing", "Delivered"];
+
+function Progress({ j, staff }: { j: Job; staff: boolean }) {
+  const at = STAGE_INDEX[j.status];
+  if (at === undefined) return null; // on hold or cancelled: the status badge says it
+  const waiting = j.nextAction?.actor === "client" && j.status !== "delivered";
+  const name = (i: number) => (j.status === "internal_check" && i === 1 ? "Internal check" : i === 2 && i === at ? (staff ? "Client review" : "Your review") : STEPS[i]);
+  return (
+    <>
+      <ol className="mt-5 flex gap-1" aria-label="Progress">
+        {STEPS.map((s, i) => (
+          <li key={s} className="flex-1" aria-current={i === at ? "step" : undefined}>
+            <span className={`block h-1 rounded-full ${i < at || at === 5 ? "bg-navy" : i > at ? "bg-rule" : waiting ? "bg-gold" : "bg-blue"}`} />
+            <span className={`mt-1.5 text-xs max-md:sr-only md:block ${i === at ? "font-semibold text-navy" : i < at ? "text-charcoal" : "text-muted"}`}>
+              {name(i)}
+              {i < at && <span className="sr-only"> (done)</span>}
+            </span>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-2 text-xs font-semibold text-navy md:hidden" aria-hidden="true">
+        Step {at + 1} of 6: {name(at)}
+      </p>
+    </>
+  );
+}
+
+function BriefTab({ j }: { j: Job }) {
   const rows: [string, string | undefined][] = [
     ["Format / size", j.brief.format],
     ["Pages / quantity", j.brief.quantity],
@@ -102,55 +169,7 @@ function OverviewTab({ j }: { j: Job }) {
           </p>
         )}
       </Panel>
-      <Panel title="Scope">
-        {j.scope ? (
-          <>
-            <p>{j.scope.summary}</p>
-            <p className="mt-3 text-small text-muted">
-              {j.scope.quoteRef && `Quote ${j.scope.quoteRef} · `}
-              {j.revisions.allowed} revision round{j.revisions.allowed === 1 ? "" : "s"} · {j.scope.acceptedAt ? `accepted ${fmtRelative(j.scope.acceptedAt)}` : "not yet accepted"}
-            </p>
-          </>
-        ) : (
-          <p className="text-small text-muted">The Viora team will agree the scope, turnaround and revisions with you before work begins.</p>
-        )}
-      </Panel>
     </div>
-  );
-}
-
-function ProofsTab({ jobId, tz }: { jobId: string; tz: string }) {
-  const q = useProofs(jobId);
-  if (q.isPending) return <Loading />;
-  if (q.isError) return <ErrorState error={q.error} retry={q.refetch} />;
-  if (!q.data.items.length) return <Panel><Empty title="No proofs yet">The first proof appears here when the studio uploads it.</Empty></Panel>;
-  return (
-    <Panel flush>
-      <ul className="divide-y divide-rule">
-        {q.data.items.map((p) => (
-          <li key={p.id} className="flex flex-wrap items-center gap-4 p-4">
-            <img src={p.pages[0]?.previewUrl} alt="" className="h-20 w-14 rounded-sm border border-rule object-cover" />
-            <div className="min-w-0 flex-1">
-              <p className="font-semibold text-navy">
-                Proof v{p.version} · {p.pageCount} pages
-              </p>
-              <p className="text-xs text-muted">
-                Uploaded {fmtDate(p.createdAt, tz)}
-                {p.note && ` · “${p.note}”`}
-              </p>
-              {p.decision && (
-                <p className={`mt-1 text-xs font-semibold ${p.decision.value === "approved" ? "text-success" : "text-warning"}`}>
-                  {p.decision.value === "approved" ? "Approved" : "Changes requested"} by {p.decision.by.name} · {fmtRelative(p.decision.at)}
-                </p>
-              )}
-            </div>
-            <Link to="/jobs/$jobId/proofs/$proofId" params={{ jobId, proofId: p.id }} className="inline-flex h-9 items-center rounded-pill border-[1.5px] border-input-border px-4 text-small font-semibold text-navy hover:border-navy">
-              {p.decision ? "View" : "Review"}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </Panel>
   );
 }
 
@@ -178,8 +197,49 @@ function FileList({ files, tz, canDownload }: { files: FileRef[]; tz: string; ca
   );
 }
 
+/** A closed job keeps the record of each version, not its pages. */
+function PastProofs({ proofs, tz, jobId }: { proofs: Proof[]; tz: string; jobId: string }) {
+  return (
+    <div className="mx-auto grid w-full max-w-[60rem] gap-5 p-4 lg:p-7">
+      <p className="rounded-md border border-rule bg-white px-5 py-3 text-small text-charcoal">
+        This job is closed, so its proof versions have been deleted. The{" "}
+        <Link to="/jobs/$jobId" params={{ jobId }} search={{ tab: "files" }} className="font-semibold text-blue underline">
+          final files
+        </Link>{" "}
+        are kept.
+      </p>
+      <Panel title="Version history" flush>
+        <ul className="divide-y divide-rule">
+          {proofs.map((p) => (
+            <PastProof key={p.id} proof={p} tz={tz} />
+          ))}
+        </ul>
+      </Panel>
+    </div>
+  );
+}
+function PastProof({ proof: p, tz }: { proof: Proof; tz: string }) {
+  const comments = useComments(p.id).data?.items ?? [];
+  const d = p.decision;
+  return (
+    <li className="px-5 py-4 text-small">
+      <p>
+        <b className="font-semibold text-navy">{versionName(p)}</b> · {fmtDate(p.createdAt, tz)}
+        {d && ` · ${d.value === "approved" ? "Approved" : "Changes requested"} by ${d.by.name}, ${fmtDate(d.at, tz)}`}
+      </p>
+      {d?.note && <p className="mt-1 text-muted">{d.note}</p>}
+      {comments.map((c) => (
+        <p key={c.id} className="mt-1 text-muted">
+          {c.author.name}
+          {c.page ? `, page ${c.page}` : ""}: {c.body}
+        </p>
+      ))}
+    </li>
+  );
+}
+
 /** Clients see what's on file, but downloads open only once the job is printing or delivered. */
-function FilesTab({ jobId, tz, canDownload }: { jobId: string; tz: string; canDownload: boolean }) {
+function FilesTab({ jobId, tz, canDownload, closed }: { jobId: string; tz: string; canDownload: boolean; closed: boolean }) {
   const q = useJobFiles(jobId);
   if (q.isPending) return <Loading />;
   if (q.isError) return <ErrorState error={q.error} retry={q.refetch} />;
@@ -191,7 +251,7 @@ function FilesTab({ jobId, tz, canDownload }: { jobId: string; tz: string; canDo
         <FileList files={by("deliverable")} tz={tz} canDownload={canDownload} />
       </Panel>
       <Panel title="Proof files" flush>
-        <FileList files={by("proof")} tz={tz} canDownload={canDownload} />
+        {closed ? <p className="p-5 text-small text-muted">Deleted when the job closed. Only the final files are kept.</p> : <FileList files={by("proof")} tz={tz} canDownload={canDownload} />}
       </Panel>
       <Panel title="Brief assets" flush>
         <FileList files={[...by("brief_asset"), ...by("attachment")]} tz={tz} canDownload={canDownload} />
@@ -248,35 +308,26 @@ function ActivityTab({ jobId }: { jobId: string }) {
 }
 
 /** The "Next step" card: what happens next, and the client's one-click action. */
-function NextStep({ j, latestProofId, staff }: { j: Job; latestProofId: string | undefined; staff: boolean }) {
-  const accept = useAcceptScope(j.id);
+function NextStep({ j, staff }: { j: Job; staff: boolean }) {
   const cancel = useCancelJob(j.id);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const na = j.nextAction;
   const mine = na && (staff ? na.actor === "staff" : na.actor === "client");
   return (
-    <section className={`rounded-md border p-5 ${mine ? "border-blue bg-blue-50" : "border-rule bg-white"}`} aria-label="Next step">
+    <section className={`rounded-[10px] border p-5 ${mine ? "border-blue bg-blue-50" : "border-rule bg-white"}`} aria-label="Next step">
       <p className="text-xs font-semibold tracking-wider text-muted uppercase">Next step</p>
       <p className="mt-1.5 font-semibold text-navy">{na ? (mine ? na.label : `Waiting for ${na.actor === "client" ? "the client" : "the Viora team"}: ${na.label.toLowerCase()}`) : j.status === "on_hold" ? "This job is on hold." : "Nothing more to do on this job."}</p>
-      {!staff && j.status === "scoping" && j.scope && (
-        <div className="mt-4 grid gap-2">
-          <Button onClick={() => accept.mutate()} loading={accept.isPending}>
-            Accept scope &amp; start design
-          </Button>
-          <FormError error={accept.error} />
-        </div>
-      )}
-      {!staff && j.status === "proof_ready" && latestProofId && (
-        <Link to="/jobs/$jobId/proofs/$proofId" params={{ jobId: j.id, proofId: latestProofId }} className="mt-4 inline-flex h-11 items-center rounded-pill bg-blue px-5 font-semibold text-white hover:bg-blue-hover">
+      {!staff && j.status === "proof_ready" && (
+        <Link to="/jobs/$jobId" params={{ jobId: j.id }} search={{ tab: "proof" }} className="mt-4 inline-flex h-11 items-center rounded-md bg-blue px-5 font-semibold text-white hover:bg-blue-hover">
           Review proof
         </Link>
       )}
       {!staff && (j.status === "delivered" || j.status === "printing") && (
-        <Link to="/jobs/$jobId" params={{ jobId: j.id }} search={{ tab: "files" }} className="mt-4 inline-flex h-11 items-center rounded-pill bg-blue px-5 font-semibold text-white hover:bg-blue-hover">
+        <Link to="/jobs/$jobId" params={{ jobId: j.id }} search={{ tab: "files" }} className="mt-4 inline-flex h-11 items-center rounded-md bg-blue px-5 font-semibold text-white hover:bg-blue-hover">
           Go to final files
         </Link>
       )}
-      {!staff && ["submitted", "scoping"].includes(j.status) && (
+      {!staff && j.status === "submitted" && (
         <>
           <button type="button" onClick={() => setConfirmCancel(true)} className="mt-4 block text-small font-semibold text-danger hover:underline">
             Cancel this request
@@ -305,62 +356,62 @@ function NextStep({ j, latestProofId, staff }: { j: Job; latestProofId: string |
   );
 }
 
-/** Staff/admin job management (blueprint 04 D5): scope, assign, proofs, delivery, status. */
-function StaffActions({ j, isAdmin }: { j: Job; isAdmin: boolean }) {
+/** Stages where a designer has something to upload. */
+const DESIGN_WORK: JobStatus[] = ["in_design", "changes_requested", "approved", "printing", "delivered"];
+
+/** Designers send proofs and final files. `manage` adds starting the job, people, dates and stage changes. */
+function StaffActions({ j, manage }: { j: Job; manage: boolean }) {
   const patch = usePatchJob(j.id);
-  const team = useTeam();
+  const team = useTeam(manage);
   const proof = useUploadProof(j.id);
   const deliver = useUploadFiles(j.id, "deliverable");
   const proofInput = useRef<HTMLInputElement>(null);
   const [proofNote, setProofNote] = useState("");
   const status = (to: JobStatus) => patch.mutate({ status: to });
 
-  function setScope(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const fd = new FormData(e.currentTarget);
-    patch.mutate({ scope: { summary: String(fd.get("summary")), ...(fd.get("quoteRef") ? { quoteRef: String(fd.get("quoteRef")) } : {}) }, revisionsAllowed: Number(fd.get("revisions")) });
-  }
+  /** Active people who may take the part, without whoever already has the other one. */
+  const people = (action: Permission, taken: string | undefined, alsoRole?: Role) =>
+    (team.data?.items ?? []).filter((m) => m.active && !m.invitedAt && m.id !== taken && (can(m.role, action) || m.role === alsoRole)).map((m) => ({ value: m.id, label: m.name }));
 
   return (
     <Panel title="Studio actions">
       <div className="grid gap-5">
-        {["submitted", "scoping"].includes(j.status) && (
-          <form onSubmit={setScope} className="grid gap-3">
-            <TextArea label="Scope summary" name="summary" required minLength={10} defaultValue={j.scope?.summary} rows={3} placeholder="Deliverables, turnaround and what's included" />
-            <div className="grid grid-cols-2 gap-3">
-              <TextField label="Quote ref" name="quoteRef" defaultValue={j.scope?.quoteRef} />
-              <TextField label="Revisions" name="revisions" type="number" min={0} max={20} defaultValue={j.revisions.allowed} />
-            </div>
-            <Button type="submit" size="sm" loading={patch.isPending}>
-              {j.scope ? "Update scope" : "Send scope to client"}
-            </Button>
-          </form>
-        )}
+        {manage && j.status === "submitted" && <StartDesign j={j} />}
 
-        <SelectField
+        {manage && j.status !== "submitted" && <SelectField
           label="Service"
           value={j.service.category}
           onChange={(e) => patch.mutate({ serviceCategory: e.target.value as ServiceCategory })}
           hint="Defaults to the client's main service."
           options={Object.entries(SERVICE_LABEL).map(([value, label]) => ({ value, label }))}
-        />
+        />}
 
-        {team.data && (
+        {manage && j.status !== "submitted" && team.data && (
+          <>
           <SelectField
-            label="Assignee"
+            label="Designer"
             value={j.assignee?.id ?? ""}
             onChange={(e) => e.target.value && patch.mutate({ assigneeId: e.target.value })}
-            options={[{ value: "", label: "Unassigned" }, ...team.data.items.filter((m) => m.active).map((m) => ({ value: m.id, label: m.name }))]}
+            options={[{ value: "", label: "Unassigned" }, ...people("jobs.work", j.proofreader?.id)]}
           />
+          <SelectField
+            label="Proofreader"
+            value={j.proofreader?.id ?? ""}
+            onChange={(e) => e.target.value && patch.mutate({ proofreaderId: e.target.value })}
+            options={[{ value: "", label: "Not set" }, ...people("jobs.manage", j.assignee?.id, "proofreader")]}
+          />
+          <DueDate j={j} />
+          </>
         )}
 
         {["in_design", "changes_requested"].includes(j.status) && (
           <div className="grid gap-3 rounded-md bg-offwhite p-4">
-            <p className="text-small font-semibold text-navy">Send a proof to the client</p>
+            <p className="text-small font-semibold text-navy">Upload a proof</p>
+            <p className="text-xs text-muted">{j.proofreader ? `${j.proofreader.name} checks it before the client sees it.` : "It is checked before the client sees it. No proofreader is set yet."}</p>
             <TextField label="Note to client" value={proofNote} onChange={(e) => setProofNote(e.target.value)} placeholder="What changed in this version" />
             <input ref={proofInput} type="file" accept=".pdf,image/*" className="sr-only" onChange={(e) => e.target.files?.[0] && proof.mutate({ file: e.target.files[0], ...(proofNote ? { note: proofNote } : {}) }, { onSuccess: () => setProofNote("") })} />
             <Button size="sm" onClick={() => proofInput.current?.click()} loading={proof.isPending}>
-              Choose proof file &amp; send
+              Choose file &amp; send for checking
             </Button>
             <FormError error={proof.error} />
           </div>
@@ -369,16 +420,16 @@ function StaffActions({ j, isAdmin }: { j: Job; isAdmin: boolean }) {
         {["approved", "printing", "delivered"].includes(j.status) && (
           <div className="grid gap-3 rounded-md bg-offwhite p-4">
             <p className="text-small font-semibold text-navy">Final files</p>
-            <label className="inline-flex h-9 cursor-pointer items-center justify-center rounded-pill border-[1.5px] border-input-border bg-white px-4 text-small font-semibold text-navy hover:border-navy">
+            <label className="inline-flex h-9 cursor-pointer items-center justify-center rounded-md border-[1.5px] border-input-border bg-white px-4 text-small font-semibold text-navy hover:border-navy">
               {deliver.isPending ? "Uploading…" : "Upload final files"}
               <input type="file" multiple className="sr-only" onChange={(e) => e.target.files?.length && deliver.mutate(Array.from(e.target.files))} />
             </label>
-            {j.status === "approved" && (
+            {manage && j.status === "approved" && (
               <Button size="sm" variant="secondary" onClick={() => status("printing")} loading={patch.isPending}>
                 Mark as printing (unlocks client downloads)
               </Button>
             )}
-            {(j.status === "approved" || j.status === "printing") && (
+            {manage && (j.status === "approved" || j.status === "printing") && (
               <Button size="sm" variant="success" onClick={() => status("delivered")} loading={patch.isPending}>
                 Mark delivered &amp; notify client
               </Button>
@@ -387,28 +438,26 @@ function StaffActions({ j, isAdmin }: { j: Job; isAdmin: boolean }) {
           </div>
         )}
 
-        <div className="flex flex-wrap gap-2 border-t border-rule pt-4">
+        <div className="flex flex-wrap gap-2 border-t border-rule pt-4 empty:hidden">
           {j.status === "changes_requested" && (
             <Button size="sm" variant="secondary" onClick={() => status("in_design")}>
               Back to design
             </Button>
           )}
-          {["submitted", "scoping", "in_design", "proof_ready", "changes_requested", "approved", "printing"].includes(j.status) && (
+          {manage && ["submitted", "in_design", "internal_check", "proof_ready", "changes_requested", "approved", "printing"].includes(j.status) && (
             <Button size="sm" variant="secondary" onClick={() => status("on_hold")}>
               Put on hold
             </Button>
           )}
-          {j.status === "on_hold" && (
+          {manage && j.status === "on_hold" && (
             <Button size="sm" variant="secondary" onClick={() => patch.mutate({ status: "in_design" })}>
               Resume
             </Button>
           )}
-          {j.status === "delivered" && (
-            <Button size="sm" variant="secondary" onClick={() => status("closed")}>
-              Close job
-            </Button>
+          {manage && j.status === "delivered" && (
+            <CloseJob j={j} />
           )}
-          {isAdmin && !["delivered", "closed", "cancelled"].includes(j.status) && (
+          {manage && !["delivered", "closed", "cancelled"].includes(j.status) && (
             <Button size="sm" variant="ghost" className="text-danger!" onClick={() => status("cancelled")}>
               Cancel job
             </Button>
@@ -417,5 +466,120 @@ function StaffActions({ j, isAdmin }: { j: Job; isAdmin: boolean }) {
         <FormError error={patch.error} />
       </div>
     </Panel>
+  );
+}
+
+/** A new request: four choices, then the designer can start. The client isn't asked anything again. */
+function StartDesign({ j }: { j: Job }) {
+  const patch = usePatchJob(j.id);
+  const designers = useDesigners({ job: j.id });
+  const [due, setDue] = useState(local(j.dueAt));
+  const moved = due !== local(j.dueAt);
+  if (designers.isPending) return <Loading />;
+  if (designers.isError) return <ErrorState error={designers.error} retry={designers.refetch} />;
+
+  function start(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    patch.mutate({
+      status: "in_design",
+      serviceCategory: fd.get("service") as ServiceCategory,
+      assigneeId: String(fd.get("designer")),
+      proofreaderId: String(fd.get("proofreader")),
+      ...(moved ? { dueAt: new Date(due).toISOString(), dueReason: String(fd.get("reason")) } : {}),
+    });
+  }
+  return (
+    <form onSubmit={start} className="grid gap-3">
+      <AssignFields choice={designers.data} service={j.service.category} designerId={j.assignee?.id} proofreaderId={j.proofreader?.id} />
+      <TextField label="Due date" type="datetime-local" required value={due} onChange={(e) => setDue(e.target.value)} hint="The client's date, in this computer's time zone." />
+      {moved && <TextField label="Reason for the new date" name="reason" required minLength={3} maxLength={500} hint="Seen by the studio. The client is told the date changed." />}
+      <FormError error={patch.error} />
+      <Button type="submit" size="sm" loading={patch.isPending}>
+        Assign &amp; start design
+      </Button>
+    </form>
+  );
+}
+
+/** Closing deletes the proof versions for good, so it says what goes and what stays first. */
+function CloseJob({ j }: { j: Job }) {
+  const patch = usePatchJob(j.id);
+  const files = useJobFiles(j.id);
+  const [open, setOpen] = useState(false);
+  const of = (kind: FileRef["kind"]) => files.data?.items.filter((f) => f.kind === kind) ?? [];
+  const proofs = of("proof").length;
+  const close = () => {
+    setOpen(false);
+    patch.reset();
+  };
+  return (
+    <>
+      <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
+        Close job
+      </Button>
+      <Dialog
+        open={open}
+        onClose={close}
+        title={`Close ${j.number}?`}
+        footer={
+          <>
+            <Button variant="secondary" onClick={close}>
+              Not yet
+            </Button>
+            <Button loading={patch.isPending} disabled={!files.data} onClick={() => patch.mutate({ status: "closed" })}>
+              {proofs ? "Close and delete versions" : "Close job"}
+            </Button>
+          </>
+        }
+      >
+        <p>
+          {proofs ? `This permanently deletes ${proofs === 1 ? "the proof file" : `all ${proofs} proof files, including the approved one`}. It can't be undone.` : "There are no proof files to delete."}
+        </p>
+        <p className="mt-4 font-semibold text-navy">Final files that stay</p>
+        <ul className="mt-1 list-disc pl-5">
+          {of("deliverable").map((f) => (
+            <li key={f.id} className="break-all">
+              {f.name}
+            </li>
+          ))}
+        </ul>
+        <p className="mt-4 text-small text-muted">Files the client sent, comments and approvals are kept too.</p>
+        <FormError error={patch.error ?? files.error} />
+      </Dialog>
+    </>
+  );
+}
+
+/** Moving a deadline always needs a reason: it's saved with the old date, so reports stay honest. */
+function DueDate({ j }: { j: Job }) {
+  const patch = usePatchJob(j.id);
+  const me = useMe();
+  const [open, setOpen] = useState(() => location.hash === "#due-date"); // the overview links straight to it
+  function save(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    patch.mutate({ dueAt: new Date(String(fd.get("due"))).toISOString(), dueReason: String(fd.get("reason")) }, { onSuccess: () => setOpen(false) });
+  }
+  return (
+    <div className="text-small">
+      <p className="font-semibold text-navy">Due date</p>
+      <p className="mt-1 flex justify-between gap-3">
+        {fmtDate(j.dueAt, me.timeZone)}
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="font-semibold text-blue hover:underline">
+          {open ? "Cancel" : "Change due date"}
+        </button>
+      </p>
+      {open && (
+        <form onSubmit={save} className="mt-3 grid gap-3 rounded-md bg-offwhite p-4">
+          <TextField label="New due date" name="due" type="datetime-local" required defaultValue={local(j.dueAt)} hint="In this computer's time zone." />
+          <TextField label="Reason" name="reason" required minLength={3} maxLength={500} hint="Seen by the studio, not the client." />
+          <FormError error={patch.error} />
+          <Button type="submit" size="sm" loading={patch.isPending}>
+            Save due date
+          </Button>
+        </form>
+      )}
+    </div>
   );
 }

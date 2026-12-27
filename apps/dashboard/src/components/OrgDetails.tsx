@@ -1,4 +1,5 @@
 import { SERVICE_LABEL, type Organisation } from "@viora/contracts";
+import type { ReactNode } from "react";
 import { Avatar, Panel } from "./ui/Panel.tsx";
 
 export const ENGAGEMENT: Record<string, string> = { project: "Project-based", monthly: "Monthly design support", overflow_urgent: "Overflow & urgent", dedicated_white_label: "Dedicated / white-label" };
@@ -10,24 +11,23 @@ export const ORG_TYPE: Record<string, string> = {
   agency: "Agency",
   corporate_in_house: "Corporate / in-house",
   funeral_memorial: "Funeral / memorial provider",
-  brand_organisation: "Brand / organisation",
+  brand_organisation: "Brand / organization",
   other: "Other",
 };
 
-/** Read-only agreement + contacts, shared by the client's Organisation page and the admin client detail. */
-export function AgreementPanel({ org }: { org: Organisation }) {
+/** The agreement, on the client's own page and on the studio's page for that client. */
+export function AgreementPanel({ org, action, narrow = false }: { org: Organisation; action?: ReactNode; narrow?: boolean }) {
   const a = org.agreement;
   const rows: [string, string | undefined][] = [
     ["Main service", SERVICE_LABEL[org.mainService]],
     ["Engagement model", ENGAGEMENT[a.engagementModel]],
-    ["Revision rounds per job", String(a.revisionsAllowedDefault)],
     ["Standard turnaround", a.standardTurnaround],
     ["File specifications", a.fileSpecs],
     ["White-label notes", a.whiteLabelNotes],
   ];
   return (
-    <Panel title="Agreement">
-      <dl className="grid gap-4 text-small sm:grid-cols-2">
+    <Panel title="Agreement" action={action}>
+      <dl className={`grid gap-4 text-small ${narrow ? "" : "sm:grid-cols-2"}`}>
         {rows.map(([k, v]) => (
           <div key={k}>
             <dt className="text-xs font-semibold tracking-wider text-muted uppercase">{k}</dt>

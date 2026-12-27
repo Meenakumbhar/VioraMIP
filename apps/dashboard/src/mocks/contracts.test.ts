@@ -1,5 +1,5 @@
 /** Phase 7 contract review: every mock GET response must parse against @viora/contracts, for every role. */
-import { ActivityEvent, FileRef, Job, JobSummary, Me, Message, Notification, Organisation, Proof, ProofComment, TeamMember } from "@viora/contracts";
+import { ActivityEvent, ClientOverview, ClientRecord, HistoryEvent, FileRef, Job, JobSummary, ManagerOverview, Me, Message, Notification, Organisation, Proof, ProofComment, StaffOverview, TeamRecord } from "@viora/contracts";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
@@ -21,7 +21,7 @@ const check = <T extends z.ZodType>(schema: T, path: string) => {
   return r.data as z.infer<T>;
 };
 
-describe.each(["priya@example.test", "arjun@example.test", "neha@example.test"])("contracts as %s", (email) => {
+describe.each(["priya@example.test", "arjun@example.test", "kavya@example.test", "vikram@example.test", "neha@example.test"])("contracts as %s", (email) => {
   beforeAll(() => {
     localStorage.clear();
     sessionStorage.clear();
@@ -33,11 +33,21 @@ describe.each(["priya@example.test", "arjun@example.test", "neha@example.test"])
     check(Page(Notification), "/notifications");
   });
 
+  it("overview", () => {
+    if (!email.startsWith("priya")) return void check((/^(vikram|neha)/.test(email) ? ManagerOverview : StaffOverview) as z.ZodType, "/overview");
+    const o = check(ClientOverview, "/overview");
+    expect(o.needsYou.map((n) => n.job.number)).toEqual(["JOB-0142"]);
+    expect(o.openJobs).toHaveLength(7);
+    expect(JSON.stringify(handle("GET", "/overview", undefined))).not.toMatch(/performance|onTimeRate|turnaroundDays/); // the studio's own figures
+  });
+
   it("every visible job and everything hanging off it", () => {
     const jobs = check(Page(JobSummary), "/jobs").items;
     expect(jobs.length).toBeGreaterThan(0);
     check(Page(FileRef.extend({ job: JobSummary })), "/files");
-    for (const j of jobs) {
+    // The generated history all has one shape, so a sample of closed jobs is enough.
+    const closed = jobs.filter((j) => j.status === "closed").slice(0, 15);
+    for (const j of [...jobs.filter((j) => j.status !== "closed"), ...closed]) {
       check(Job, `/jobs/${j.id}`);
       check(Page(ActivityEvent), `/jobs/${j.id}/activity`);
       check(Page(FileRef), `/jobs/${j.id}/files`);
@@ -51,7 +61,12 @@ describe.each(["priya@example.test", "arjun@example.test", "neha@example.test"])
 
   it("organisations and team (by role)", () => {
     if (email.startsWith("priya")) return void check(Organisation, "/organisation");
-    for (const o of check(Page(Organisation), "/organisations").items) check(Organisation, `/organisations/${o.id}`);
-    check(Page(TeamMember), "/team");
+    if (!/^(vikram|neha)/.test(email)) return void expect(() => handle("GET", "/organisations", undefined)).toThrow();
+    for (const o of check(Page(ClientRecord), "/organisations").items) {
+      check(ClientRecord, `/organisations/${o.id}`);
+      check(Page(HistoryEvent), `/organisations/${o.id}/history`);
+      check(Page(FileRef.extend({ job: JobSummary })), `/files?org=${o.id}`);
+    }
+    check(Page(TeamRecord), "/team");
   });
 });

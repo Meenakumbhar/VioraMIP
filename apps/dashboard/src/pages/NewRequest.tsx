@@ -3,7 +3,8 @@ import { NewJobRequest, SERVICE_LABEL } from "@viora/contracts";
 import { useEffect, useState } from "react";
 import { useCreateJob, useOrganisation } from "../api.ts";
 import { uploadFile } from "../lib/http.ts";
-import { fmtDate, fmtSize } from "../lib/format.ts";
+import { fmtDate } from "../lib/format.ts";
+import { FilePicker } from "../components/FilePicker.tsx";
 import { Button } from "../components/ui/Button.tsx";
 import { SelectField, TextArea, TextField } from "../components/ui/Field.tsx";
 import { Panel } from "../components/ui/Panel.tsx";
@@ -83,7 +84,7 @@ export default function NewRequest() {
     <>
       <PageHeader crumb="Jobs / New request" title="New Request" action={<span className="text-small text-muted">Draft saved on this device</span>} />
       <p className="mb-5 text-small text-muted">
-        Service: <b className="font-semibold text-navy">{service}</b> — your organisation's main service. The team can adjust it if this request needs something different.
+        Service: <b className="font-semibold text-navy">{service}</b> — your organization's main service. The team can adjust it if this request needs something different.
       </p>
       <ol className="mb-6 grid grid-cols-3 gap-2">
         {STEPS.map((s, i) => (
@@ -110,26 +111,7 @@ export default function NewRequest() {
 
           {step === 1 && (
             <div className="grid gap-5">
-              <label className="grid cursor-pointer place-items-center rounded-md border-2 border-dashed border-input-border bg-offwhite p-10 text-center text-small text-muted hover:border-blue">
-                <span className="font-semibold text-navy">Choose files to upload</span>
-                <span className="mt-1">Content, images, logos and references · up to 2 GB per file</span>
-                <input type="file" multiple className="sr-only" onChange={(e) => setFiles((f) => [...f, ...Array.from(e.target.files ?? [])])} />
-              </label>
-              {files.length > 0 && (
-                <ul className="divide-y divide-rule rounded-md border border-rule">
-                  {files.map((f, i) => (
-                    <li key={i} className="flex items-center justify-between gap-3 px-4 py-3 text-small">
-                      <span className="truncate font-semibold text-navy">{f.name}</span>
-                      <span className="flex items-center gap-3 text-muted">
-                        {fmtSize(f.size)}
-                        <button type="button" onClick={() => setFiles((x) => x.filter((_, j) => j !== i))} className="font-semibold text-danger hover:underline" aria-label={`Remove ${f.name}`}>
-                          Remove
-                        </button>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <FilePicker files={files} onChange={setFiles} />
               <TextField label="Or link to a shared folder" type="url" value={d.cloudFolderUrl} onChange={(e) => set("cloudFolderUrl", e.target.value)} error={errors["brief.cloudFolderUrl"]} placeholder="https://" hint="Optional. Dropbox, Google Drive, WeTransfer…" />
             </div>
           )}

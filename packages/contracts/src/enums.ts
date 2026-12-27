@@ -38,13 +38,13 @@ export const OrganisationType = z.enum([
 ]);
 export type OrganisationType = z.infer<typeof OrganisationType>;
 
-export const Role = z.enum(["client", "staff", "admin"]);
+export const Role = z.enum(["owner", "admin", "designer", "proofreader", "client"]);
 export type Role = z.infer<typeof Role>;
 
 export const JobStatus = z.enum([
   "submitted",
-  "scoping",
   "in_design",
+  "internal_check", // studio only: clients see the stage before it (see 09 §3)
   "proof_ready",
   "changes_requested",
   "approved",

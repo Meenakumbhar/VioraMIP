@@ -10,8 +10,10 @@ import { FormError } from "../components/ui/States.tsx";
 const PERSONAS = [
   { email: "priya@example.test", name: "Priya Shah", role: "Client · Northshire Press" },
   { email: "grace@example.test", name: "Grace Okafor", role: "Client · Meridian Funeral Care" },
-  { email: "arjun@example.test", name: "Arjun Mehta", role: "Viora studio · staff" },
-  { email: "neha@example.test", name: "Neha Patel", role: "Viora · admin" },
+  { email: "arjun@example.test", name: "Arjun Mehta", role: "Viora studio · Designer" },
+  { email: "kavya@example.test", name: "Kavya Menon", role: "Viora studio · Proofreader" },
+  { email: "vikram@example.test", name: "Vikram Iyer", role: "Viora studio · Admin" },
+  { email: "neha@example.test", name: "Neha Patel", role: "Viora studio · Owner" },
 ];
 
 export default function Login() {

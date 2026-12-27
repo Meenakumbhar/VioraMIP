@@ -15,7 +15,6 @@
     "test": "vitest run",
     "check:isolation": "node scripts/check-isolation.mjs",
     "ci": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm check:isolation",
-    "mockups": "python docs/mockups/build.py",
     "lhci": "lhci autorun",
     "test:a11y": "playwright test"
   },

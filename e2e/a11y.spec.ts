@@ -24,39 +24,345 @@ test.describe("public site", () => {
 
 const signIn = async (page: Page, name: string) => {
   await page.goto(DASH + "/login");
-  await scan(page, "/login");
   await page.getByRole("button", { name: new RegExp(name) }).click();
   await page.waitForURL(DASH + "/");
 };
 
-test("dashboard as a client", async ({ page }) => {
-  await signIn(page, "Priya");
-  for (const path of ["/", "/jobs", "/requests/new", "/files", "/notifications", "/account", "/organisation"]) {
+test("dashboard login", async ({ page }) => {
+  await page.goto(DASH + "/login");
+  await scan(page, "/login");
+});
+
+// Small groups: each test has 30 seconds, and a scan of a busy page takes a few.
+const pages = (name: string, paths: string[]) =>
+  test(`dashboard as ${name}: ${paths.join(" ")}`, async ({ page }) => {
+    await signIn(page, name);
+    for (const path of paths) {
+      await page.goto(DASH + path);
+      await scan(page, path);
+    }
+  });
+pages("Priya", ["/", "/jobs", "/files"]);
+pages("Priya", ["/requests/new", "/notifications", "/account", "/organisation"]);
+pages("Neha", ["/", "/queue", "/board"]);
+pages("Neha", ["/jobs", "/clients", "/team"]);
+pages("Neha", ["/log", "/settings"]);
+pages("Neha", ["/jobs/new?client=org_meridian", "/clients/org_meridian", "/clients/org_meridian?tab=files", "/clients/org_meridian?tab=history"]);
+
+test("add a client, then archive and restore it", async ({ page }) => {
+  await signIn(page, "Neha");
+  await page.goto(DASH + "/clients");
+  await page.getByRole("button", { name: "Add client" }).click();
+  const box = page.getByRole("dialog");
+  await box.getByLabel(/^Client name/).fill("Fernhill Books");
+  await box.getByLabel(/^Type of business/).selectOption({ label: "Book / specialist publisher" });
+  await box.getByLabel(/^Country/).selectOption({ label: "Ireland" });
+  await box.getByLabel(/^Main service/).selectOption({ index: 1 });
+  await box.getByLabel(/^Main contact/).fill("Orla Byrne");
+  await box.getByLabel(/^Contact's email/).fill("grace@example.test");
+  await box.getByRole("button", { name: "Add client" }).click();
+  await expect(box.getByRole("alert")).toContainText("Someone already uses this email");
+  await scan(page, "add client");
+  await box.getByLabel(/^Contact's email/).fill("orla@example.test");
+  await box.getByRole("button", { name: "Add client" }).click();
+  await expect(page.getByRole("heading", { name: "Fernhill Books" })).toBeVisible();
+  await expect(page.getByText(/^Invited /).first()).toBeVisible();
+  const tabs = page.getByRole("navigation", { name: "Client sections" });
+  await tabs.getByRole("link", { name: /^history/i }).click();
+  await expect(page.getByText("added the client")).toBeVisible();
+  await expect(tabs.locator("[aria-current=page]")).toHaveCount(1);
+  await tabs.getByRole("link", { name: /^overview/i }).click();
+  await page.getByRole("button", { name: "Archive client" }).click();
+  await scan(page, "archive client");
+  await box.getByRole("button", { name: "Archive client" }).click();
+  await page.getByRole("button", { name: "Restore client" }).click();
+  await expect(page.getByRole("button", { name: "Edit client" })).toBeVisible();
+});
+
+test("a job for a client starts at once", async ({ page }) => {
+  await signIn(page, "Vikram");
+  await page.goto(DASH + "/clients/org_meridian");
+  await page.getByRole("link", { name: "New job" }).click();
+  const main = page.getByRole("main");
+  await expect(main.getByText(/^Suggested: /)).toBeVisible();
+  await main.getByLabel(/^Title/).fill("Acknowledgment cards");
+  await main.getByLabel(/^Brief/).fill("Same design as the spring range, with new wording.");
+  await main.getByLabel(/^Designer/).selectOption({ index: 1 });
+  await main.getByLabel(/^Proofreader/).selectOption({ label: "Kavya Menon" });
+  await main.getByLabel(/^Due date/).fill("2030-01-15T10:00");
+  await main.locator("input[type=file]").setInputFiles({ name: "wording.pdf", mimeType: "application/pdf", buffer: Buffer.from("x") });
+  await main.getByRole("button", { name: "Create job & start design" }).click();
+  await expect(page.getByRole("heading", { name: "Acknowledgment cards" })).toBeVisible();
+  await expect(main.getByText("In design").first()).toBeVisible();
+  await main.getByRole("link", { name: /^activity/i }).click();
+  await expect(main.getByText(/created the job.*asked for by Grace Okafor/)).toBeVisible();
+});
+
+test("deactivating someone hands over their jobs and signs them out", async ({ page, context }) => {
+  await signIn(page, "Neha");
+  const theirs = await context.newPage(); // a second tab, with its own sign-in
+  await signIn(theirs, "Arjun");
+  await page.goto(DASH + "/team");
+  await page.getByRole("button", { name: "Manage Neha Patel" }).click();
+  await expect(page.getByRole("button", { name: /^Deactivate( |$)/ })).toHaveCount(0); // the only owner
+  await page.getByRole("button", { name: "Manage Arjun Mehta" }).click();
+  await scan(page, "manage a person");
+  await page.getByLabel(/^New designer for/).selectOption({ index: 1 });
+  await page.getByRole("button", { name: "Deactivate and hand over jobs" }).click();
+  await expect(page.getByRole("button", { name: "Deactivated 1" })).toBeVisible();
+  await theirs.getByRole("link", { name: /^My jobs/ }).click();
+  await expect(theirs).toHaveURL(DASH + "/login");
+});
+
+test("clients and team on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, "Neha");
+  for (const path of ["/clients", "/clients/org_meridian", "/team", "/jobs/new"]) {
     await page.goto(DASH + path);
-    await scan(page, path);
+    await page.getByRole("heading", { level: 1 }).waitFor();
+    await scan(page, `${path}, phone`);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(390);
   }
+});
+
+const openJob = async (page: Page) => {
+  await signIn(page, "Priya");
   await page.goto(DASH + "/jobs");
-  await page.getByRole("link", { name: /JOB-0142|Weekly community paper/ }).first().click();
+  await page.getByRole("link", { name: /JOB-0142|Weekly community paper, issue 2/ }).first().click();
+};
+
+test("job page as a client", async ({ page }) => {
+  await openJob(page);
   await scan(page, "job detail");
-  for (const tab of ["Proofs", "Files", "Messages", "Activity"]) {
+  for (const tab of ["Brief", "Files", "Messages", "Activity", "Proof"]) {
     await page.getByRole("main").getByRole("link", { name: new RegExp(`^${tab}`, "i") }).click();
     await scan(page, `job detail · ${tab}`);
   }
-  await page.getByRole("link", { name: /review/i }).first().click();
-  await page.waitForURL(/\/proofs\//);
-  await scan(page, "proof review");
 });
 
-test("dashboard as staff and admin", async ({ page }) => {
+test("proof review as a client", async ({ page }) => {
+  await openJob(page);
+  await page.getByRole("main").getByRole("link", { name: /^Proof/i }).first().click();
+  await page.getByRole("button", { name: "Compare" }).click();
+  await scan(page, "proof · compare");
+  await page.getByRole("button", { name: "Compare" }).click();
+  await page.getByRole("img", { name: /Proof v2, page 1/ }).click({ position: { x: 60, y: 60 } });
+  await page.getByLabel(/New comment, pinned on page 1/).fill("Move this up a little.");
+  await scan(page, "proof · new comment");
+  await page.locator("form").getByRole("button", { name: "Add comment" }).click();
+  await expect(page.getByText("3 open, 2 fixed")).toBeVisible();
+  await page.getByRole("button", { name: "Request changes" }).click();
+  await scan(page, "proof · request changes");
+  await page.getByRole("dialog").getByRole("button", { name: "Request changes" }).click();
+  await expect(page.getByText(/Changes requested by Priya Shah/)).toBeVisible();
+});
+
+for (const [name, hidden] of [["Arjun", "/queue"], ["Kavya", "/board"], ["Vikram", null]] as const) {
+  test(`dashboard as ${name}`, async ({ page }) => {
+    await signIn(page, name);
+    await scan(page, `${name} overview`);
+    await page.goto(DASH + "/jobs");
+    await scan(page, `${name} jobs`);
+    await page.getByRole("link", { name: /JOB-0142|Weekly community paper, issue 2/ }).first().click();
+    await scan(page, `${name} job`);
+    if (!hidden) {
+      await page.getByRole("link", { name: /^Proof/i }).first().click();
+      await page.getByRole("button", { name: "Record approval" }).click();
+      await scan(page, "record approval on behalf");
+      await expect(page.getByRole("dialog").getByRole("button", { name: "Record approval" })).toBeDisabled();
+      return;
+    }
+    await page.goto(DASH + hidden);
+    await expect(page).toHaveURL(DASH + "/"); // typing the address doesn't get you in
+  });
+}
+
+test("client and job details as the owner", async ({ page }) => {
   await signIn(page, "Neha");
-  for (const path of ["/", "/queue", "/board", "/jobs", "/clients", "/team"]) {
-    await page.goto(DASH + path);
-    await scan(page, path);
-  }
   await page.goto(DASH + "/clients");
   await page.getByRole("link", { name: /Northshire/ }).first().click();
   await scan(page, "client detail");
   await page.goto(DASH + "/jobs");
   await page.getByRole("link", { name: /Annual report/ }).first().click();
   await scan(page, "job detail (staff)");
+});
+
+test("internal check: return, then the designer sees why", async ({ page }) => {
+  await signIn(page, "Kavya");
+  await page.getByRole("main").getByRole("link", { name: "Spring catalog refresh" }).first().click();
+  await page.getByRole("button", { name: "Return" }).waitFor();
+  await scan(page, "check screen");
+  await page.getByRole("img", { name: /Proof v1, page 1/ }).click({ position: { x: 60, y: 60 } });
+  await page.getByLabel(/New comment, pinned on page 1/).fill("Price is missing here.");
+  await page.locator("form").getByRole("button", { name: "Add comment" }).click();
+  await expect(page.getByText("1 open, 0 fixed")).toBeVisible();
+  await page.getByRole("button", { name: "Return" }).click();
+  await scan(page, "return dialog");
+  await page.getByRole("dialog").getByRole("button", { name: "Return to designer" }).click();
+  await expect(page.getByText(/Returned to the designer by Kavya Menon/)).toBeVisible();
+  await scan(page, "returned proof");
+});
+
+test("internal check: the client sees only design work", async ({ page }) => {
+  await signIn(page, "Priya");
+  await page.goto(DASH + "/jobs");
+  await page.getByRole("link", { name: "Spring catalog refresh" }).first().click();
+  await expect(page.getByText("In design").first()).toBeVisible();
+  await expect(page.getByText(/internal check/i)).toHaveCount(0);
+  await page.getByRole("main").getByRole("link", { name: /^Proof/i }).first().click();
+  await expect(page.getByText("No proofs yet")).toBeVisible();
+});
+
+test("owner overview: numbers open the jobs behind them", async ({ page }) => {
+  await signIn(page, "Neha");
+  await page.getByRole("button", { name: /^Show \d+ more/ }).click();
+  await scan(page, "owner overview, all shown");
+  const link = page.getByRole("link", { name: /jobs need a decision/ });
+  const n = Number((await link.textContent())!.match(/\d+/)![0]);
+  await link.click();
+  await expect(page.getByText("Showing: needs a decision")).toBeVisible();
+  await expect(page.locator("tbody tr")).toHaveCount(n);
+  await scan(page, "filtered jobs");
+  await page.goto(DASH + "/");
+  await page.getByRole("link", { name: /^Change due date/ }).click();
+  await expect(page.getByLabel("New due date")).toBeVisible();
+});
+
+test("owner overview on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, "Vikram");
+  await scan(page, "owner overview, phone");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test("reports: filters, numbers and the CSV", async ({ page }) => {
+  await signIn(page, "Neha");
+  await page.goto(DASH + "/reports");
+  await page.getByRole("heading", { name: "By client" }).waitFor();
+  await scan(page, "reports");
+  await page.getByLabel("Client", { exact: true }).selectOption({ label: "Northshire Press" });
+  await expect(page).toHaveURL(/org=org_northshire/);
+  const cell = page.getByRole("row", { name: /^Northshire Press/ }).getByRole("link").first();
+  await expect(page.getByRole("region", { name: "Figures by client" }).locator("tbody tr")).toHaveCount(1);
+  const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download CSV" }).click()]);
+  expect(file.suggestedFilename()).toMatch(/^viora-report-.*\.csv$/);
+  const n = Number(await cell.textContent());
+  await cell.click();
+  await expect(page.getByText(/Showing: Northshire Press, delivered in the last 12 weeks/)).toBeVisible();
+  await expect(page.locator("tbody tr")).toHaveCount(n);
+});
+
+test("reports on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, "Vikram");
+  await page.goto(DASH + "/reports?weeks=26");
+  await page.getByRole("heading", { name: "By client" }).waitFor();
+  await scan(page, "reports, phone");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test("a new request: assign it and design starts", async ({ page }) => {
+  await signIn(page, "Vikram");
+  await page.goto(DASH + "/queue");
+  await page.getByRole("link", { name: "Order of Service template set" }).first().click();
+  await page.getByRole("link", { name: /^brief$/i }).click();
+  await expect(page.getByText(/^Suggested: /)).toBeVisible();
+  const start = page.getByRole("button", { name: "Assign & start design" });
+  await start.click();
+  await expect(start).toBeVisible(); // the browser asks for the people first
+  const main = page.getByRole("main");
+  await main.getByLabel(/^Designer/).selectOption({ index: 1 });
+  await main.getByLabel(/^Proofreader/).selectOption({ label: "Kavya Menon" });
+  await main.getByLabel(/^Due date/).fill("2030-01-15T10:00");
+  await main.getByLabel(/^Reason for the new date/).fill("Agreed by phone");
+  await scan(page, "start design form");
+  await start.click();
+  await expect(start).toHaveCount(0);
+  await expect(main.getByText("In design").first()).toBeVisible();
+});
+
+test("closing a job deletes its proof versions and keeps the final file", async ({ page }) => {
+  await signIn(page, "Vikram");
+  await page.goto(DASH + "/jobs");
+  await page.getByRole("link", { name: "Annual report 2026" }).first().click();
+  await page.getByRole("link", { name: /^brief$/i }).click();
+  await page.locator('input[type="file"][multiple]').setInputFiles({ name: "annual-report-final.pdf", mimeType: "application/pdf", buffer: Buffer.from("demo") });
+  await expect(page.getByRole("link", { name: /^files 4$/i })).toBeVisible();
+  await page.getByRole("button", { name: "Mark delivered & notify client" }).click();
+  await page.getByRole("button", { name: "Close job" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("all 3 proof files");
+  await expect(dialog).toContainText("annual-report-final.pdf");
+  await scan(page, "close job dialog");
+  await dialog.getByRole("button", { name: "Close and delete versions" }).click();
+  await page.getByRole("link", { name: /^proof$/i }).click();
+  await expect(page.getByText("its proof versions have been deleted")).toBeVisible();
+  await expect(page.getByText(/^v\d · /)).toHaveCount(3);
+  await scan(page, "closed job, past versions");
+  await page.getByRole("link", { name: "final files" }).click();
+  await expect(page.getByText("annual-report-final.pdf")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Download" })).toHaveCount(1);
+});
+
+test("settings: a change is saved, used and logged", async ({ page }) => {
+  await signIn(page, "Neha");
+  await page.goto(DASH + "/settings");
+  await page.getByLabel("Standard turnaround").fill("4 business days");
+  await page.getByRole("button", { name: "Save new clients start with" }).click();
+  await expect(page.getByText("Saved")).toBeVisible();
+  await page.getByLabel(/^Largest file/).selectOption("500 MB");
+  await page.getByRole("button", { name: "Save files" }).click();
+  await expect(page.getByText("changed the largest upload from 2 GB to 500 MB")).toBeVisible();
+
+  await page.getByRole("main").getByRole("link", { name: "Activity log" }).click();
+  await expect(page.getByLabel("Kind of change")).toHaveValue("settings");
+  await expect(page.getByText("Changed the default turnaround from 3 business days to 4 business days")).toBeVisible();
+
+  await page.getByRole("link", { name: "Clients", exact: true }).click();
+  await page.getByRole("button", { name: "Add client" }).click();
+  await expect(page.getByLabel("Standard turnaround")).toHaveValue("4 business days");
+  await page.goto(DASH + "/jobs/new?client=org_meridian");
+  await expect(page.getByText("up to 500 MB per file")).toBeVisible();
+});
+
+test("activity log: search, filters, more and the CSV", async ({ page }) => {
+  await signIn(page, "Vikram"); // an admin sees the log but not the settings
+  await page.goto(DASH + "/settings");
+  await expect(page).toHaveURL(DASH + "/");
+  await expect(page.getByRole("link", { name: "Settings", exact: true })).toHaveCount(0);
+  await page.getByRole("link", { name: "Activity log" }).click();
+  const rows = page.locator("tbody tr:has(td)");
+  await expect(rows).toHaveCount(50);
+  await page.getByRole("button", { name: "Show 50 more" }).click();
+  await expect(rows).toHaveCount(100);
+  await page.getByLabel("Client", { exact: true }).selectOption({ label: "Meridian Funeral Care" });
+  await page.getByLabel("Search the log").fill("thank-you");
+  await expect(page).toHaveURL(/org=org_meridian.*q=thank-you|q=thank-you.*org=org_meridian/);
+  await expect(rows).toHaveCount(2);
+  const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download CSV" }).click()]);
+  expect(file.suggestedFilename()).toMatch(/^viora-activity-\d{4}-\d\d-\d\d\.csv$/);
+  await rows.first().getByRole("link", { name: "JOB-0138" }).locator("visible=true").click();
+  await expect(page.getByRole("heading", { name: "Thank-you cards, spring range" })).toBeVisible();
+});
+
+test("activity log and settings on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, "Neha");
+  for (const path of ["/log", "/settings"]) {
+    await page.goto(DASH + path);
+    await expect(page.getByText("changed the default turnaround").or(page.getByText("Changed the default turnaround")).first()).toBeVisible();
+    await scan(page, `${path}, phone`);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  }
+});
+
+test("client overview: finished files, not the studio's figures", async ({ page }) => {
+  await signIn(page, "Priya");
+  const ready = page.locator("section", { has: page.getByRole("heading", { name: "Ready to download" }) });
+  await expect(ready.getByRole("listitem")).toHaveCount(5);
+  await expect(page.getByText(/Delivery performance|Turnaround/)).toHaveCount(0);
+  const [file] = await Promise.all([page.waitForEvent("download"), ready.getByRole("button", { name: /^Download/ }).first().click()]);
+  expect(file.suggestedFilename()).toContain(".demo.txt");
+  await ready.getByRole("link", { name: /^All \d+ files$/ }).click();
+  await expect(page).toHaveURL(DASH + "/files");
 });

@@ -3,23 +3,14 @@ import { JobTable } from "../components/JobTable.tsx";
 import { Panel } from "../components/ui/Panel.tsx";
 import { ErrorState, Loading, PageHeader } from "../components/ui/States.tsx";
 
-/** Staff: incoming requests (submitted + scoping) to triage. */
+/** New requests waiting for an owner or admin to assign them. */
 export default function Queue() {
   const me = useMe();
   const incoming = useJobs({ status: ["submitted"] });
-  const scoping = useJobs({ status: ["scoping"] });
-  const table = (q: typeof incoming, empty: string) => (q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} retry={q.refetch} /> : <JobTable jobs={q.data.items} staff tz={me.timeZone} empty={empty} />);
   return (
     <>
-      <PageHeader title="Queue" crumb="Incoming requests to triage" />
-      <div className="grid gap-6">
-        <Panel title="New requests — review and set scope" flush>
-          {table(incoming, "No new requests.")}
-        </Panel>
-        <Panel title="Scoping — waiting on scope or client acceptance" flush>
-          {table(scoping, "Nothing in scoping.")}
-        </Panel>
-      </div>
+      <PageHeader title="Queue" crumb="New requests to assign" />
+      <Panel flush>{incoming.isPending ? <Loading /> : incoming.isError ? <ErrorState error={incoming.error} retry={incoming.refetch} /> : <JobTable jobs={incoming.data.items} staff tz={me.timeZone} empty="No new requests." />}</Panel>
     </>
   );
 }

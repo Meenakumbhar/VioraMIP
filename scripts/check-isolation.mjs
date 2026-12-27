@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Build-output guardrails (blueprint 03 §4.2, 06 §6). Run after `pnpm build`.
- * Fails if the PUBLIC site contains dashboard code/routes/data, or if dev-only pages leaked into production.
+ * Fails if the PUBLIC site contains dashboard code/routes/data.
  */
 import { readdirSync, readFileSync, statSync, existsSync } from "node:fs";
 import { join, extname } from "node:path";
@@ -36,12 +36,10 @@ scan("apps/site/dist", [
   ["React runtime on the public site", /react-dom|__REACT_DEVTOOLS|react\.production/],
   ["dashboard-only library", /@radix-ui|@tanstack|mockServiceWorker|\bmsw\b/],
   ["dashboard API path", /\/api\/v1\//],
-  ["dev-only gallery", /\/dev\/gallery|Component gallery/i],
 ]);
 
-// 2. Dashboard: no dev gallery or mock worker in production, and it must be noindex.
+// 2. Dashboard: no mock worker in production, and it must be noindex.
 scan("apps/dashboard/dist", [
-  ["dev-only gallery", /Component Gallery/],
   ["mock service worker in a production build", /mockServiceWorker\.js/],
 ]);
 const dashIndex = "apps/dashboard/dist/index.html";
@@ -53,4 +51,4 @@ if (failures.length) {
   console.error(`✗ Isolation check failed (${failures.length}):\n  ` + failures.join("\n  "));
   process.exit(1);
 }
-console.log("✓ Isolation check passed: public site has no dashboard code/routes/data; no dev pages in production; dashboard is noindex.");
+console.log("✓ Isolation check passed: public site has no dashboard code/routes/data; dashboard is noindex.");

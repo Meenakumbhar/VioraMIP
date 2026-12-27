@@ -60,12 +60,13 @@ export function FormError({ error }: { error: unknown }) {
   );
 }
 
-export function PageHeader({ title, crumb, action }: { title: ReactNode; crumb?: ReactNode; action?: ReactNode }) {
+export function PageHeader({ title, crumb, sub, action }: { title: ReactNode; crumb?: ReactNode; sub?: ReactNode; action?: ReactNode }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
         {crumb && <div className="mb-1 text-small text-muted">{crumb}</div>}
         <h1 className="text-[1.75rem] leading-tight font-bold text-navy">{title}</h1>
+        {sub && <p className="mt-1 text-small text-muted">{sub}</p>}
       </div>
       {action}
     </div>

@@ -1,11 +1,13 @@
 # Viora Memories in Prints — Website
 
-Two surfaces on one server, separated by hostname:
+Two apps, each on its own hostname:
 
 | App | Host | Stack | Indexed |
 |---|---|---|---|
 | `apps/site` | vioramemoriesinprints.com | Astro (static, zero JS by default) | yes |
 | `apps/dashboard` | dashboard.vioramemoriesinprints.com | React + Vite (mock data for now) | **no** |
+
+`apps/api` is the backend for the dashboard (Hono, hosted on Render). So far it only answers a health check; the dashboard still uses demo data.
 
 Shared code lives in `packages/` (`tokens` = design system CSS, `contracts` = zod schemas). The public site never imports dashboard code; lint and `pnpm check:isolation` enforce it. Full plan: [docs/blueprint](docs/blueprint).
 
@@ -15,15 +17,15 @@ Requires Node ≥ 24.22 and pnpm 12.
 
 ```sh
 pnpm install
-pnpm dev:site          # http://localhost:4321  (gallery: /dev/gallery)
-pnpm dev:dashboard     # http://localhost:5173  (gallery: /dev/gallery)
+pnpm dev:site          # http://localhost:4321
+pnpm dev:dashboard     # http://localhost:5173
+pnpm --filter @viora/api dev             # http://localhost:8787/api/v1/health (needs .env)
+pnpm --filter @viora/api check:services  # checks the keys in .env, read-only
 ```
 
 **Dashboard demo:** runs on fictional demo data in the browser (no backend). Sign in with a demo persona on the login page; open a second browser tab as another persona to see both sides (data is shared between tabs, sign-in is per tab). "Reset demo data" in the sidebar restores the starting state. When the backend exists, build with `VITE_API_MOCKING=false` and the app calls `/api/v1` instead.
 
 **Public quote form:** with no `PUBLIC_ENQUIRY_ENDPOINT`, a production build opens the visitor's email app with the enquiry filled in; in dev it just simulates success.
-
-Optional, to mirror production host routing: `caddy run --config infra/Caddyfile.dev`, then open http://site.localhost:8080 and http://dashboard.localhost:8080.
 
 ## Verify (same as CI)
 
@@ -40,11 +42,11 @@ CI also runs Lighthouse with the budgets in `lighthouserc.json`.
 ```
 apps/site        public marketing site
 apps/dashboard   client + studio portal
+apps/api         backend API
 packages/tokens  colours, type, spacing, motion (Tailwind v4 @theme)
 packages/contracts  shared zod schemas (enquiry form, enums)
-infra/           Caddyfile (production) and Caddyfile.dev
 scripts/         build-output checks
-docs/blueprint   Stage 1 deliverables · docs/mockups  page mockups
+docs/blueprint   Stage 1 deliverables
 ```
 
 ## Deploying on Vercel
@@ -56,8 +58,19 @@ Two Vercel projects from this one repo, one per app (Vercel's model is one proje
 | site | `apps/site` | `vioramemoriesinprints.com` (add `www` and set it to redirect to the apex) |
 | dashboard | `apps/dashboard` | `dashboard.vioramemoriesinprints.com` |
 
-Each app's `vercel.json` sets the build and the security headers, and replaces `infra/Caddyfile`:
+Each app's `vercel.json` sets the build and the security headers:
 - the site serves pages without `.html` (`cleanUrls`);
 - the dashboard sends every route to `index.html` so deep links work, and adds `noindex`.
 
-Keep "Include files outside the root directory" on (the default), so the shared `packages/*` are available. The Caddyfile is only for a self-hosted server.
+Keep "Include files outside the root directory" on (the default), so the shared `packages/*` are available.
+
+## Deploying the API on Render
+
+Web Service, Node, region Frankfurt, root directory blank.
+
+| Setting | Value |
+|---|---|
+| Build Command | `pnpm install --frozen-lockfile --filter @viora/api...` |
+| Start Command | `pnpm --filter @viora/api start` |
+| Health Check Path | `/api/v1/health` |
+| Environment | `NODE_VERSION` = `24.22.3` |

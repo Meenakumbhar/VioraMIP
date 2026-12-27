@@ -78,9 +78,6 @@ vioramip/
 │  ├─ tokens/                       # @viora/tokens — tokens.css (+ tokens.json); used by BOTH apps
 │  └─ contracts/                    # @viora/contracts — Zod schemas + inferred TS types (07)
 │                                   #   used by dashboard, site (enquiry), mocks, later backend
-├─ infra/
-│  ├─ Caddyfile                     # production hostname routing
-│  └─ Caddyfile.dev                 # site.localhost / dashboard.localhost
 ├─ docs/blueprint/                  # these 01–08 files move here at Stage 2 start
 ├─ .github/workflows/ci.yml         # lint, typecheck, test, build, isolation check, Lighthouse CI
 ├─ pnpm-workspace.yaml
@@ -129,6 +126,8 @@ vioramip/
 ---
 
 ## 5. Caddy configuration (draft)
+
+> Not used: both apps are on Vercel, and each `vercel.json` sets these headers. The `infra/` files were removed on 2026-12-27. This draft is only for a self-hosted server.
 
 ```caddyfile
 # infra/Caddyfile — production (draft, not deployed yet)

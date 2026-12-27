@@ -1,0 +1,24 @@
+{
+  "name": "@viora/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "API for the dashboard, hosted on Render. Plan: docs/blueprint/09-roles-admin-backend-plan.md",
+  "scripts": {
+    "dev": "node --watch --env-file=../../.env src/server.ts",
+    "start": "node src/server.ts",
+    "check:services": "node --env-file=../../.env src/check-services.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.2.0",
+    "hono": "^5.0.6"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.23.1",
+    "aws4fetch": "^1.0.20",
+    "pg": "^8.23.1",
+    "typescript": "~6.0.3"
+  }
+}

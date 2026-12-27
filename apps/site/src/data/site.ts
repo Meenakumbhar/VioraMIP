@@ -12,8 +12,6 @@ export const EMAIL = "hello@vioramemoriesinprints.com";
 export const CLIENT_LOGIN = "https://dashboard.vioramemoriesinprints.com/login";
 export const COMPANY = "Viora Memories In Prints Pvt Ltd";
 
-export const CORE_LINE = "Your projects. Your standards. Our creative team working behind the scenes.";
-
 export interface Faq {
   q: string;
   a: string;

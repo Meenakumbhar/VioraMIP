@@ -29,7 +29,7 @@ export default function Account() {
           <TextField label="Name" name="name" required defaultValue={me.name} />
           <TextField label="Email" value={me.email} disabled hint="Contact Viora to change your sign-in email." />
           <SelectField label="Time zone" name="timeZone" defaultValue={me.timeZone} hint="Deadlines and dates are shown in this zone." options={ZONES.map((z) => ({ value: z, label: z.replace(/_/g, " ") }))} />
-          <Checkbox label="Email me about proofs, scopes, messages and deliveries" name="email" defaultChecked={me.notificationPrefs.email} />
+          <Checkbox label="Email me about proofs, messages and deliveries" name="email" defaultChecked={me.notificationPrefs.email} />
           <FormError error={patch.error} />
           <div className="flex items-center gap-4">
             <Button type="submit" loading={patch.isPending}>

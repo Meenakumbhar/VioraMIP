@@ -1,6 +1,8 @@
 # 07 · API Contracts (draft)
 
 > Stage 1 blueprint · Status: **awaiting approval** · **Draft only: nothing in this file is built in this phase.**
+>
+> Superseded in part by [09](09-roles-admin-backend-plan.md) §3 (2026-12-27): there is no scoping stage and no client acceptance before design starts.
 
 These contracts are what the frontend builds against (through the mock API) and what the backend must implement later. At Stage 2 they become Zod schemas in `packages/contracts`, the single source of truth for both sides.
 
@@ -57,7 +59,7 @@ interface Job {
            brandGuidelines?: string; cloudFolderUrl?: string };
   priority: 'standard' | 'urgent';
   dueAt: string; timeZone: string;
-  revisions: { used: number; allowed: number };
+  revisions: { used: number };
   assignee?: UserSummary;
   scope?: { summary: string; quoteRef?: string; acceptedAt?: string };
   createdAt: string; updatedAt: string;
@@ -129,7 +131,7 @@ interface Me { id; name; email; role: Role; organisation?: { id; name };  // und
 | `POST /jobs` | `{ title, brief, priority, dueAt, timeZone, uploadIds?: string[] }` | `201 Job` (status `submitted`; service = the organisation's `mainService`) | client | D3 submit |
 | `GET /jobs` | `?status&category&organisationId&assigneeId&dueFrom&dueTo&q&cursor&limit&sort` | `{ items: JobSummary[], nextCursor }` | all (scoped) | D4, D7 |
 | `GET /jobs/:id` | — | `Job` | all (scoped) | D5 |
-| `PATCH /jobs/:id` | `{ status?, assigneeId?, dueAt?, scope?, revisionsAllowed?, serviceCategory? }` + `If-Match` | `Job` | staff/admin | D5, D7 |
+| `PATCH /jobs/:id` | `{ status?, assigneeId?, dueAt?, scope?, serviceCategory? }` + `If-Match` | `Job` | staff/admin | D5, D7 |
 | `POST /jobs/:id/accept-scope` | — | `Job` (status `in_design`) | client | D5 |
 | `POST /jobs/:id/cancel` | `{ reason }` | `Job` | client (before `in_design`), admin | D5 |
 | `GET /jobs/:id/activity` | `?cursor` | `{ items: ActivityEvent[], nextCursor }` | all | D5 tab |
@@ -183,7 +185,7 @@ interface ProofComment { id; proofId; author: UserSummary; body: string;
 ```
 Rules:
 - `request_changes` requires at least one comment on the proof or a `note`.
-- It's rejected with 409 `revision_limit_reached` when `revisions.used >= revisions.allowed`; the UI then explains that extra revisions need a scope update.
+- There is no limit on how many times a client can ask for changes (decided 2026-12-27)
 
 ### 4.6 Messages
 
@@ -212,6 +214,9 @@ Rules:
 | `GET /organisations/:id` | — | `Organisation` | D8 detail |
 | `PATCH /organisations/:id` | partial `Organisation` | `Organisation` | D8 |
 | `POST /organisations/:id/invites` | `{ email, name }` | `201 { inviteId }` | D8 contacts |
+| `GET /log` | `?days&q&by&org&kind&limit` | `{ items: LogEntry[]; total }`, read-only: no route edits or deletes an entry | Activity log (owner, admin) |
+| `GET/PATCH /settings` | partial `StudioSettings` | `StudioSettings` | Settings (owner) |
+| `GET /settings/new-client` | — | `NewClientDefaults` | Add client (owner, admin) |
 | `GET /team` | — | `{ items: (UserSummary & { email; active: boolean })[] }` | Team |
 | `POST /team/invites` | `{ email, name, role: 'staff' \| 'admin' }` | `201 { inviteId }` | Team |
 | `GET /me` / `PATCH /me` | `{ name?, timeZone?, notificationPrefs? }` | `Me` | D9 Account |
@@ -220,7 +225,7 @@ Rules:
 ```ts
 interface Organisation { id; name; type: OrganisationType; country: string; mainService: ServiceCategory;
   contacts: Array<UserSummary & { email: string }>;
-  agreement: { engagementModel: EngagementModel; revisionsAllowedDefault: number;
+  agreement: { engagementModel: EngagementModel;
                standardTurnaround?: string;          // e.g. "48h", "next business day"
                whiteLabelNotes?: string; fileSpecs?: string };
   activeJobs: number; createdAt: string }
@@ -251,7 +256,7 @@ interface Organisation { id; name; type: OrganisationType; country: string; main
 - Proof page rendering (PDF to page images) and retention policy.
 - Audit log of approvals (who approved which version, and when). Important for white-label accountability.
 - Data retention and GDPR export and delete for client data (UK and EU clients).
-- **Enforce on the server, not just the UI:** org scoping, status transitions, revision limits and the client download lock. The mock API's rules (`apps/dashboard/src/mocks/handlers.ts`) are the reference, and `handlers.test.ts` lists the expected behaviour.
+- **Enforce on the server, not just the UI:** org scoping, status transitions, deleting proof versions when a job closes, and the client download lock. The mock API's rules (`apps/dashboard/src/mocks/handlers.ts`) are the reference, and `handlers.test.ts` lists the expected behaviour.
 - **Contract test:** `mocks/contracts.test.ts` checks every read endpoint against `@viora/contracts` for each role. Point it at the real API to accept the backend.
 - Validate every request body with the shared zod schemas (`NewJobRequest`, `JobPatch`, `Agreement.partial()`, …).
 - Cursor paging: the demo returns `nextCursor: null` everywhere. The real API needs it for `/jobs`, `/files`, `/activity` and `/notifications`.

@@ -1,6 +1,7 @@
 import { useOrganisation } from "../api.ts";
 import { AgreementPanel, ContactsList, ORG_TYPE } from "../components/OrgDetails.tsx";
 import { Panel } from "../components/ui/Panel.tsx";
+import { plural } from "../lib/format.ts";
 import { ErrorState, Loading, PageHeader } from "../components/ui/States.tsx";
 
 /** Client's own organisation (read-only for now). */
@@ -11,7 +12,7 @@ export default function Organisation() {
   const o = q.data;
   return (
     <>
-      <PageHeader title={o.name} crumb={`${ORG_TYPE[o.type]} · ${o.activeJobs} active jobs`} />
+      <PageHeader title={o.name} crumb={`${ORG_TYPE[o.type]} · ${plural(o.openJobs, "open job")}`} />
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <AgreementPanel org={o} />
         <Panel title="Colleagues" flush>

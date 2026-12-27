@@ -10,7 +10,6 @@ import type { EnquiryAccepted, EnquiryRequest } from "@viora/contracts";
 import { EMAIL } from "../data/site.ts";
 
 const ENDPOINT: string | undefined = import.meta.env.PUBLIC_ENQUIRY_ENDPOINT;
-export const IS_MOCK = !ENDPOINT;
 
 export function mailtoFor(d: EnquiryRequest) {
   const body = [

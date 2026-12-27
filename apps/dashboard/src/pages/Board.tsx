@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import type { JobStatus, JobSummary } from "@viora/contracts";
+import { can, type JobStatus, type JobSummary } from "@viora/contracts";
 import { useState } from "react";
 import { useJobs, useMe, useMoveJob } from "../api.ts";
 import { Avatar } from "../components/ui/Panel.tsx";
@@ -7,9 +7,9 @@ import { ErrorState, FormError, Loading, PageHeader } from "../components/ui/Sta
 import { STATUS_LABEL } from "../components/ui/StatusBadge.tsx";
 import { fmtDate, isOverdue } from "../lib/format.ts";
 
-const COLUMNS: JobStatus[] = ["submitted", "scoping", "in_design", "proof_ready", "changes_requested", "approved", "printing"];
-/** Moves the studio can make directly; the rest happen through actions (send scope, upload proof, client decision). */
-const MOVES: Partial<Record<JobStatus, JobStatus[]>> = { submitted: ["scoping"], changes_requested: ["in_design"], approved: ["printing", "delivered"], printing: ["delivered"] };
+const COLUMNS: JobStatus[] = ["submitted", "in_design", "internal_check", "proof_ready", "changes_requested", "approved", "printing"];
+/** Moves the studio can make directly; the rest happen through actions (assign the job, upload a proof, client decision). */
+const MOVES: Partial<Record<JobStatus, JobStatus[]>> = { changes_requested: ["in_design"], approved: ["printing", "delivered"], printing: ["delivered"] };
 
 /** D7 Board: drag a card between columns, or use its "Move to" menu (keyboard alternative). */
 export default function Board() {
@@ -21,6 +21,9 @@ export default function Board() {
   if (q.isPending) return <Loading />;
   if (q.isError) return <ErrorState error={q.error} retry={q.refetch} />;
   const by = (s: JobStatus) => q.data.items.filter((j) => j.status === s).sort((a, b) => a.dueAt.localeCompare(b.dueAt));
+
+  // Designers can only pick returned work back up; the other moves are job management.
+  const moves = (s: JobStatus) => (s === "changes_requested" || can(me.role, "jobs.manage") ? MOVES[s] : undefined);
 
   const card = (j: JobSummary) => (
     <li
@@ -39,12 +42,12 @@ export default function Board() {
         <span className={`text-xs ${isOverdue(j.dueAt, j.status) ? "font-semibold text-danger" : "text-muted"}`}>Due {fmtDate(j.dueAt, me.timeZone)}</span>
         {j.assignee ? <Avatar name={j.assignee.name} size="sm" /> : <span className="text-xs text-muted">Unassigned</span>}
       </div>
-      {MOVES[j.status] && (
+      {moves(j.status) && (
         <label className="mt-2 block text-xs">
           <span className="sr-only">Move {j.number} to</span>
           <select value="" onChange={(e) => e.target.value && move.mutate({ id: j.id, status: e.target.value as JobStatus })} className="h-8 w-full rounded-sm border border-rule bg-offwhite px-2">
             <option value="">Move to…</option>
-            {MOVES[j.status]!.map((s) => (
+            {moves(j.status)!.map((s) => (
               <option key={s} value={s}>
                 {STATUS_LABEL[s]}
               </option>
@@ -88,7 +91,7 @@ export default function Board() {
           </section>
         ))}
       </div>
-      <p className="text-xs text-muted">Scope, proofs and approvals move jobs automatically. Drag only works for moves the studio can make directly; other moves explain what's needed.</p>
+      <p className="text-xs text-muted">Assigning, proofs and approvals move jobs automatically. Drag only works for moves the studio can make directly; other moves explain what's needed.</p>
     </>
   );
 }

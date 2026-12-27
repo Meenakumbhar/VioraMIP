@@ -39,10 +39,6 @@
 [data-reveal] > :nth-child(5) { transition-delay: 360ms; }
 [data-reveal] > :nth-child(n + 6) { transition-delay: 450ms; }
 
-/* Timeline: the connecting rule draws across once the steps come into view. */
-.reveal-wait > .draw-rule { opacity: 1; transform: scale(0); }
-[data-reveal] > .draw-rule { transform-origin: top left; transition: transform 900ms var(--ease-out) 150ms; }
-
 /* Marquee (industries strip): desktop only, pauses on hover and when off-screen. */
 @keyframes marquee {
   to { transform: translateX(-50%); }
@@ -103,8 +99,7 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-  .reveal-wait > *,
-  .reveal-wait > .draw-rule {
+  .reveal-wait > * {
     opacity: 1;
     transform: none;
   }

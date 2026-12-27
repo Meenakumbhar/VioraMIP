@@ -1,10 +1,14 @@
 /**
  * Mock API (DEMO). Implements the dashboard endpoints of docs/blueprint/07 §4 in the browser,
- * including the rules the real backend must enforce: org scoping, status transitions, revision limits.
+ * including the rules the real backend must enforce: org scoping, status transitions, deleting proofs when a job closes.
  */
-import { Agreement, canClientDownload, JobPatch, NewJobRequest, ProofComment as ProofCommentSchema, SERVICE_LABEL, type ActivityEvent, type Job, type JobStatus, type Me, type Proof } from "@viora/contracts";
-import { id, loadDb, resetDb, saveDb, summary, type Db, type DbJob, type DbUser } from "./db.ts";
+import { can, canClientDownload, ClientPatch, ContactPatch, Invite, JobPatch, JobView, LogFilter, SettingsPatch, NewClient, NewClientJob, NewJobRequest, ProofCheckRequest, ProofComment as ProofCommentSchema, ReportFilter, ReportSet, SERVICE_LABEL, TeamInvite, TeamPatch, type ActivityEvent, type ClientOverview, type ClientRecord, type DesignerChoice, type HistoryEvent, type Job, type JobStatus, type LogEntry, type LogKind, type ManagerOverview, type Me, type Permission, type Proof, type Role, type StaffOverview, type StudioSettings, type TeamRecord, type WorkItem, type Workload } from "@viora/contracts";
+import { keptAtClose, id, loadDb, movedDue, resetDb, saveDb, summary, type Db, type DbJob, type DbOrg, type DbProof, type DbUser } from "./db.ts";
+import { fmtLimit } from "../lib/format.ts";
 import { pagePreview } from "./pages.ts";
+import { openJobs } from "./attention.ts";
+import { buildReport, reportJobs } from "./report.ts";
+import { deliveredInWindow, deliveriesFrom, deliveryPerformance } from "./performance.ts";
 
 export class HttpError extends Error {
   constructor(
@@ -19,29 +23,43 @@ export class HttpError extends Error {
 
 const SESSION_KEY = "viora.demo.session"; // per tab, so a client and a staff tab can sit side by side
 const now = () => new Date().toISOString();
-const ACTIVE: JobStatus[] = ["submitted", "scoping", "in_design", "proof_ready", "changes_requested", "approved", "printing"];
+const ACTIVE: JobStatus[] = ["submitted", "in_design", "internal_check", "proof_ready", "changes_requested", "approved", "printing"];
 
 // ---------------------------------------------------------------- helpers
+const newestFirst = (a: DbProof, b: DbProof) => b.version - a.version || b.attempt - a.attempt;
+/** Checked on every request, so losing access works at once. */
+const canSignIn = (db: Db, u: DbUser) => u.active && !db.orgs.find((o) => o.id === u.orgId)?.archivedAt;
+/** Has access and has signed in at least once, so work can be given to them. */
+const ready = (u: DbUser) => u.active && !u.invitedAt;
 function me(db: Db): DbUser {
   const uid = sessionStorage.getItem(SESSION_KEY);
-  const u = db.users.find((x) => x.id === uid && x.active);
+  const u = db.users.find((x) => x.id === uid && canSignIn(db, x));
   if (!u) throw new HttpError(401, "unauthenticated", "Please sign in.");
   return u;
 }
 const isStaff = (u: DbUser) => u.role !== "client";
-function staffOnly(u: DbUser) {
-  if (!isStaff(u)) throw new HttpError(403, "forbidden", "Only the Viora team can do that.");
+function need(u: DbUser, action: Permission, message = "You don't have access to do that.") {
+  if (!can(u.role, action)) throw new HttpError(403, "forbidden", message);
 }
-function adminOnly(u: DbUser) {
-  if (u.role !== "admin") throw new HttpError(403, "forbidden", "Admins only.");
+
+/** Clients deal with "Viora studio", never with named team members. Applied to every response a client gets. */
+const STUDIO = { id: "viora_studio", name: "Viora studio", role: "designer" as Role };
+export function asStudio(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(asStudio);
+  if (!v || typeof v !== "object") return v;
+  const o = v as Record<string, unknown>;
+  if (typeof o.id === "string" && typeof o.name === "string" && typeof o.role === "string" && o.role !== "client") return STUDIO;
+  return Object.fromEntries(Object.entries(o).map(([k, x]) => [k, asStudio(x)]));
 }
 const toMe = (db: Db, u: DbUser): Me => {
   const org = db.orgs.find((o) => o.id === u.orgId);
-  return { ...summary(u), email: u.email, timeZone: u.timeZone, notificationPrefs: u.notificationPrefs, ...(org ? { organisation: { id: org.id, name: org.name } } : {}) };
+  return { ...summary(u), email: u.email, timeZone: u.timeZone, notificationPrefs: u.notificationPrefs, maxUploadMb: db.settings.maxUploadMb, ...(org ? { organisation: { id: org.id, name: org.name } } : {}) };
 };
 
 function visibleJobs(db: Db, u: DbUser) {
-  return isStaff(u) ? db.jobs : db.jobs.filter((j) => j.organisation.id === u.orgId);
+  if (can(u.role, "jobs.viewAll")) return db.jobs;
+  if (isStaff(u)) return db.jobs.filter((j) => j.assignee?.id === u.id || j.proofreader?.id === u.id);
+  return db.jobs.filter((j) => j.organisation.id === u.orgId);
 }
 function getJob(db: Db, u: DbUser, jobId: string): DbJob {
   const j = visibleJobs(db, u).find((x) => x.id === jobId);
@@ -49,12 +67,41 @@ function getJob(db: Db, u: DbUser, jobId: string): DbJob {
   return j;
 }
 
-function nextAction(db: Db, j: DbJob): Job["nextAction"] {
-  const latest = db.proofs.filter((p) => p.jobId === j.id).sort((a, b) => b.version - a.version)[0];
+/** Clients may see a proof only once it has passed the internal check, or the check was skipped. */
+const released = (p: DbProof) => p.check.status === "passed" || p.check.status === "skipped";
+const canSeeProof = (u: DbUser, p: DbProof) => isStaff(u) || released(p);
+/** Every proof route goes through here, so an unchecked proof doesn't exist as far as a client can tell. */
+function getProof(db: Db, u: DbUser, proofId: string) {
+  const p = db.proofs.find((x) => x.id === proofId);
+  if (!p || !canSeeProof(u, p)) throw new HttpError(404, "not_found", "Proof not found.");
+  return { p, j: getJob(db, u, p.jobId) };
+}
+const canSeeFile = (db: Db, u: DbUser, f: Db["files"][number]) => isStaff(u) || f.kind !== "proof" || db.proofs.some((p) => p.fileId === f.id && released(p));
+
+/** A job as this person may see it. For clients the internal check, and any return, look like design work carrying on. */
+function view(db: Db, u: DbUser, j: DbJob): DbJob {
+  if (isStaff(u)) return j;
+  const designing = j.status === "in_design" || j.status === "internal_check";
+  const changing = db.proofs.some((p) => p.jobId === j.id && p.decision?.value === "changes_requested");
+  const hiddenMoves = db.stages.filter((x) => x.jobId === j.id && ((x.to === "internal_check" && x.from !== "on_hold") || (x.from === "internal_check" && x.to === "in_design"))).length;
+  return {
+    ...j,
+    version: Math.max(1, j.version - hiddenMoves),
+    status: designing ? (changing ? "changes_requested" : "in_design") : j.status,
+    updatedAt: db.activity.find((a) => a.jobId === j.id && !a.internal)?.at ?? j.createdAt, // the last thing they could see happen
+  };
+}
+const jobsFor = (db: Db, u: DbUser) => visibleJobs(db, u).map((j) => view(db, u, j));
+/** Activity this person may see, newest first. */
+const eventsFor = (db: Db, u: DbUser) => db.activity.filter((a) => isStaff(u) || !a.internal).map((a) => toEvent(u, a));
+
+const latestProof = (db: Db, u: DbUser, j: DbJob) => db.proofs.filter((p) => p.jobId === j.id && canSeeProof(u, p)).sort(newestFirst)[0];
+function nextAction(db: Db, u: DbUser, j: DbJob): Job["nextAction"] {
+  const latest = latestProof(db, u, j);
   switch (j.status) {
-    case "submitted": return { actor: "staff", label: "Review the request and set the scope" };
-    case "scoping": return j.scope ? { actor: "client", label: "Review and accept the scope" } : { actor: "staff", label: "Set the scope and quote" };
-    case "in_design": return { actor: "staff", label: "Upload the first proof" };
+    case "submitted": return { actor: "staff", label: "Assign the job to start design" };
+    case "in_design": return { actor: "staff", label: latest?.check.status === "returned" ? "Fix the internal comments and upload again" : latest ? "Upload a revised proof" : "Upload the first proof" };
+    case "internal_check": return { actor: "staff", label: j.proofreader ? `${j.proofreader.name} to check proof v${latest?.version ?? 1}` : `Choose a proofreader for proof v${latest?.version ?? 1}` };
     case "proof_ready": return { actor: "client", label: `Review proof v${latest?.version ?? 1}` };
     case "changes_requested": return { actor: "staff", label: "Upload a revised proof" };
     case "approved": return { actor: "staff", label: "Upload final files, then mark printing or delivered" };
@@ -63,60 +110,94 @@ function nextAction(db: Db, j: DbJob): Job["nextAction"] {
     default: return null;
   }
 }
-const toJob = (db: Db, j: DbJob): Job => {
-  const { heldFrom: _held, ...rest } = j;
-  return { ...rest, nextAction: nextAction(db, j) };
+const toJob = (db: Db, u: DbUser, raw: DbJob): Job => {
+  const j = view(db, u, raw);
+  const { heldFrom: _held, proofreader, ...rest } = j;
+  return {
+    ...rest,
+    ...(proofreader && isStaff(u) ? { proofreader } : {}),
+    nextAction: nextAction(db, u, j),
+  };
 };
 const toSummary = (j: DbJob) => ({ id: j.id, number: j.number, title: j.title, status: j.status, dueAt: j.dueAt, timeZone: j.timeZone, updatedAt: j.updatedAt, organisation: j.organisation, service: j.service, assignee: j.assignee, priority: j.priority });
 
-/** Record an event and notify the other side of the job. */
-function log(db: Db, actor: DbUser, j: DbJob, type: ActivityEvent["type"], text: string, notifyTitle?: string) {
+/**
+ * Record an event and notify the other side of the job.
+ * `note` is studio-only detail; `internal` hides the whole event from clients; `both` also tells the studio when a team member acts for the client.
+ */
+function log(db: Db, actor: DbUser, j: DbJob, type: ActivityEvent["type"], text: string, notifyTitle?: string, { note, both = false, internal = false }: { note?: string; both?: boolean; internal?: boolean } = {}) {
   const at = now();
   j.updatedAt = at;
-  db.activity.unshift({ id: id("act"), at, actor: summary(actor), type, jobId: j.id, jobNumber: j.number, text });
-  if (!notifyTitle) return;
-  const recipients = isStaff(actor)
-    ? db.users.filter((u) => u.orgId === j.organisation.id)
-    : db.users.filter((u) => (j.assignee ? u.id === j.assignee.id : u.role === "admin") || (u.role === "admin" && type === "created"));
-  for (const r of recipients) db.notifications.unshift({ id: id("ntf"), userId: r.id, type, jobId: j.id, title: `${notifyTitle} — ${j.number}`, at });
+  db.activity.unshift({ id: id("act"), at, actor: summary(actor), type, jobId: j.id, jobNumber: j.number, text, ...(note ? { note } : {}), ...(internal ? { internal } : {}) });
+  if (!notifyTitle || internal) return;
+  const managers = db.users.filter((u) => can(u.role, "jobs.manage"));
+  const studio = [...db.users.filter((u) => u.id === j.assignee?.id), ...(!j.assignee || type === "created" ? managers : [])];
+  const clients = db.users.filter((u) => u.orgId === j.organisation.id);
+  const recipients = isStaff(actor) ? [...clients, ...(both ? studio : [])] : studio;
+  for (const r of new Set(recipients)) if (canSignIn(db, r) && r.id !== actor.id) notify(db, r.id, j, type, notifyTitle, at);
 }
+function notify(db: Db, userId: string, j: DbJob, type: ActivityEvent["type"], title: string, at = now()) {
+  db.notifications.unshift({ id: id("ntf"), userId, type, jobId: j.id, title: `${title} — ${j.number}`, at });
+}
+/** Changes that aren't part of a job. There is deliberately no route that edits or deletes these. */
+const audit = (db: Db, u: DbUser, text: string, orgId?: string) => void db.audit.unshift({ id: id("aud"), at: now(), byId: u.id, text, ...(orgId ? { orgId } : {}) });
+/** Clients never receive the studio-only note. */
+const toEvent = (u: DbUser, { note, ...a }: ActivityEvent): ActivityEvent => (note && isStaff(u) ? { ...a, note } : a);
 
-function setStatus(j: DbJob, to: JobStatus) {
+/** The only way a job changes stage, so the history is always complete. */
+function setStatus(db: Db, u: DbUser, j: DbJob, to: JobStatus) {
+  db.stages.push({ jobId: j.id, from: j.status, to, byId: u.id, at: now() });
   j.status = to;
   j.version++;
 }
 
-function toProof(db: Db, p: Db["proofs"][number]): Proof {
+/** The job is finished: only the final files stay. Decisions and comments are kept as the record. */
+function deleteVersions(db: Db, j: DbJob) {
+  const all = db.files.filter((f) => f.jobId === j.id);
+  const gone = all.filter((f) => !keptAtClose(f));
+  db.files = db.files.filter((f) => !gone.includes(f));
+  return `${gone.length} proof ${gone.length === 1 ? "file" : "files"} deleted. Kept: ${all.filter((f) => f.kind === "deliverable").map((f) => f.name).join(", ")}`;
+}
+
+function toProof(db: Db, u: DbUser, p: DbProof): Proof {
   const job = db.jobs.find((j) => j.id === p.jobId)!;
-  const file = db.files.find((f) => f.id === p.fileId)!;
+  const file = db.files.find((f) => f.id === p.fileId);
   const tall = job.service.category === "specialist_stationery";
   const [w, h] = tall ? [700, 990] : [800, 1100];
-  const pages = Array.from({ length: p.pageCount }, (_, i) => ({ number: i + 1, previewUrl: pagePreview(job.title, p.version, i + 1, w, h, tall), width: w, height: h }));
-  const { fileId: _f, ...rest } = p;
-  return { ...rest, file, pages };
+  const pages = Array.from({ length: file ? p.pageCount : 0 }, (_, i) => {
+    const url = pagePreview(job.title, p.version, i + 1, w, h, tall); // vector demo art, so one image serves both sizes
+    return { number: i + 1, thumbUrl: url, previewUrl: url, width: w, height: h };
+  });
+  const { fileId: _f, check, attempt, ...rest } = p;
+  // To a client, a proof begins when it reaches them.
+  return isStaff(u) ? { ...rest, check, attempt, ...(file ? { file } : {}), pages } : { ...rest, createdAt: check.at ?? p.createdAt, ...(file ? { file } : {}), pages };
 }
 
 function parse<T>(schema: { safeParse: (v: unknown) => { success: true; data: T } | { success: false; error: { issues: { path: PropertyKey[]; message: string }[] } } }, body: unknown): T {
   const r = schema.safeParse(body);
   if (r.success) return r.data;
   const fields = Object.fromEntries(r.error.issues.map((i) => [i.path.join("."), i.message]));
-  throw new HttpError(422, "validation_failed", "Please check the highlighted fields.", fields);
+  throw new HttpError(422, "validation_failed", [...new Set(Object.values(fields))].join(". ") + ".", fields);
 }
 
+const words = (s: JobStatus) => s.replaceAll("_", " ");
+
 // ---------------------------------------------------------------- transitions staff may set directly (PATCH)
-function assertPatchTransition(u: DbUser, j: DbJob, to: JobStatus, db: Db) {
+function assertPatchTransition(j: DbJob, to: JobStatus, db: Db) {
   const from = j.status;
   const ok =
-    (from === "submitted" && to === "scoping") ||
+    (from === "submitted" && to === "in_design") ||
     (ACTIVE.includes(from) && to === "on_hold") ||
     (from === "on_hold" && ACTIVE.includes(to)) ||
     (from === "changes_requested" && to === "in_design") ||
     (from === "approved" && (to === "printing" || to === "delivered")) ||
     (from === "printing" && to === "delivered") ||
     (from === "delivered" && to === "closed") ||
-    (u.role === "admin" && to === "cancelled" && ![
-      "delivered", "closed", "cancelled"].includes(from));
-  if (!ok) throw new HttpError(409, "invalid_transition", `A job can't move from ${from.replace("_", " ")} to ${to.replace("_", " ")}.`);
+    (to === "cancelled" && !["delivered", "closed", "cancelled"].includes(from));
+  if (ok && from === "submitted" && to === "in_design" && !(j.assignee && j.proofreader)) {
+    throw new HttpError(422, "validation_failed", "Open the job and choose a designer and a proofreader to start design.", { ...(j.assignee ? {} : { assigneeId: "Choose a designer." }), ...(j.proofreader ? {} : { proofreaderId: "Choose a proofreader." }) });
+  }
+  if (!ok) throw new HttpError(409, "invalid_transition", `A job can't move from ${words(from)} to ${words(to)}.`);
   if ((to === "delivered" || to === "printing") && !db.files.some((f) => f.jobId === j.id && f.kind === "deliverable")) {
     throw new HttpError(409, "no_deliverables", `Upload the final files before marking the job ${to}.`);
   }
@@ -133,8 +214,10 @@ const on = (method: string, pattern: string, h: Handler) =>
 
 // auth
 on("POST", "/auth/login", ({ db, body }) => {
-  const u = db.users.find((x) => x.email.toLowerCase() === String(body?.email ?? "").trim().toLowerCase() && x.active);
+  const u = db.users.find((x) => x.email.toLowerCase() === String(body?.email ?? "").trim().toLowerCase() && canSignIn(db, x));
   if (!u || !body?.password) throw new HttpError(401, "invalid_credentials", "That email and password don't match a demo account.");
+  if (u.invitedAt) audit(db, u, "accepted the invite", u.orgId);
+  delete u.invitedAt; // signing in accepts the invite
   sessionStorage.setItem(SESSION_KEY, u.id);
   return { user: toMe(db, u) };
 });
@@ -149,49 +232,175 @@ on("POST", "/demo/reset", () => {
 });
 
 // overview
+const openComments = (db: Db, p: DbProof) => db.comments.filter((c) => c.proofId === p.id && !c.parentId && !c.resolved).length;
+const STAGES: JobStatus[] = [...ACTIVE, "on_hold"];
+
+const isLate = (j: DbJob, t = Date.now()) => j.status !== "on_hold" && Date.parse(j.dueAt) < t;
+function workload(jobs: DbJob[], t = Date.now()): Workload {
+  const n = { overdue: 0, soon: 0, later: 0, held: 0 };
+  for (const j of jobs) n[j.status === "on_hold" ? "held" : isLate(j, t) ? "overdue" : Date.parse(j.dueAt) - t <= 48 * 3_600_000 ? "soon" : "later"]++;
+  return n;
+}
+/** What is on someone's desk: proofs to check for a proofreader, jobs to design for anyone else. */
+const onDesk = (open: DbJob[], p: DbUser) => open.filter((j) => (p.role === "proofreader" ? j.status === "internal_check" && j.proofreader?.id === p.id : j.assignee?.id === p.id));
+
+/** Open work and recent requests of one client. */
+function clientNow(db: Db, orgId: string, open: DbJob[], t = Date.now()) {
+  const month = 30 * 86_400_000;
+  const all = db.jobs.filter((j) => j.organisation.id === orgId);
+  const asked = (from: number, to: number) => all.filter((j) => t - Date.parse(j.createdAt) >= from && t - Date.parse(j.createdAt) < to).length;
+  const [requests, requestsBefore] = [asked(0, month), asked(month, 2 * month)];
+  const mine = open.filter((j) => j.organisation.id === orgId);
+  return {
+    open: mine.length,
+    overdue: mine.filter((j) => isLate(j, t)).length,
+    requests,
+    requestsBefore,
+    fewer: requestsBefore >= 2 && requests * 2 <= requestsBefore, // one request fewer isn't a pattern
+    lastRequestAt: all.map((j) => j.createdAt).sort().at(-1),
+  };
+}
+
+function managerOverview(db: Db, u: DbUser): ManagerOverview {
+  const t = Date.now();
+  const hours = (ms: number) => ms / 3_600_000;
+  const open = openJobs(db, t);
+  const waitingOn = (j: DbJob) => (j.status === "on_hold" ? "hold" : nextAction(db, u, j)?.actor === "client" ? "client" : "studio");
+  const attention = open.filter((o) => o.reasons.length);
+  const held = open.filter((o) => o.job.status === "on_hold").length;
+
+  const jobs = open.map((o) => o.job);
+  const people = db.users.filter((x) => isStaff(x)).sort((a, b) => a.name.localeCompare(b.name));
+  const designing = people.map((p) => ({ p, own: jobs.filter((j) => j.assignee?.id === p.id) })).filter(({ p, own }) => own.length || (ready(p) && p.role === "designer"));
+  const noDesigner = jobs.filter((j) => !j.assignee);
+
+  const clients = db.orgs.flatMap((o) => {
+    const { lastRequestAt, ...c } = clientNow(db, o.id, jobs, t);
+    return o.archivedAt || !lastRequestAt || !(c.overdue || c.fewer) ? [] : [{ organisation: { id: o.id, name: o.name }, ...c, lastRequestAt }];
+  });
+  const { current, previous } = deliveryPerformance(deliveriesFrom(db.jobs, db.stages), t);
+
+  return {
+    at: new Date(t).toISOString(),
+    counts: { open: open.length, attention: attention.length, onTrack: open.length - attention.length - held, onHold: held },
+    attention: attention.map((o) => {
+      const p = latestProof(db, u, o.job);
+      return {
+        job: toSummary(o.job),
+        reasons: o.reasons,
+        waitedHours: hours(o.waited),
+        ...(o.usual !== undefined ? { usualHours: hours(o.usual) } : {}),
+        ...(p ? { proof: { version: p.version, returned: p.check.status === "returned", openComments: openComments(db, p) } } : {}),
+        ...(o.job.proofreader ? { proofreader: o.job.proofreader } : {}),
+      };
+    }),
+    workload: [
+      ...designing.map(({ p, own }) => ({ person: summary(p), ...workload(own, t) })),
+      ...people.filter((p) => ready(p) && p.role === "proofreader").map((p) => ({ person: summary(p), ...workload(onDesk(jobs, p), t) })),
+      ...(noDesigner.length ? [workload(noDesigner, t)] : []),
+    ],
+    stages: STAGES.map((status) => {
+      const here = open.filter((o) => o.job.status === status);
+      const usual = here[0]?.usual;
+      return {
+        status,
+        jobs: here.length,
+        withClient: here.filter((o) => waitingOn(o.job) === "client").length,
+        ...(here.length ? { longestHours: hours(Math.max(...here.map((o) => o.waited))) } : {}),
+        ...(usual !== undefined ? { usualHours: hours(usual) } : {}),
+        slow: here.some((o) => o.slow),
+      };
+    }),
+    schedule: [...jobs].sort((a, b) => a.dueAt.localeCompare(b.dueAt)).map((j) => ({ job: toSummary(j), waitingOn: waitingOn(j) })),
+    clients: clients.sort((a, b) => b.overdue - a.overdue || a.organisation.name.localeCompare(b.organisation.name)),
+    performance: { current, previous },
+  };
+}
+
+/** The jobs behind a number on the managers' overview. */
+function inView(db: Db, view: JobView): (j: DbJob) => boolean {
+  if (view === "requested_60d") return (j) => Date.now() - Date.parse(j.createdAt) < 60 * 86_400_000;
+  const ids = new Set(
+    view === "delivered_12w"
+      ? deliveriesFrom(db.jobs, db.stages).filter((d) => deliveredInWindow(d)).map((d) => d.jobId)
+      : openJobs(db)
+          .filter((o) => view === "open" || (view === "attention" ? o.reasons.length : view === "overdue" ? o.reasons.includes("overdue") : !o.reasons.length && o.job.status !== "on_hold"))
+          .map((o) => o.job.id),
+  );
+  return (j) => ids.has(j.id);
+}
 on("GET", "/overview", ({ db }) => {
   const u = me(db);
-  const jobs = visibleJobs(db, u);
-  const activity = db.activity.filter((a) => jobs.some((j) => j.id === a.jobId)).slice(0, 10);
+  if (can(u.role, "jobs.viewAll")) return managerOverview(db, u);
+  const jobs = jobsFor(db, u);
+  const activity = eventsFor(db, u).filter((a) => jobs.some((j) => j.id === a.jobId)).slice(0, 10);
   const soon = Date.now() + 48 * 3_600_000;
   const overdue = (j: DbJob) => ACTIVE.includes(j.status) && Date.parse(j.dueAt) < Date.now();
   if (!isStaff(u)) {
-    const month = new Date().toISOString().slice(0, 7);
+    const open = jobs.filter((j) => ACTIVE.includes(j.status) || j.status === "on_hold").sort((a, b) => a.dueAt.localeCompare(b.dueAt));
     return {
-      counts: {
-        awaitingReview: jobs.filter((j) => j.status === "proof_ready" || (j.status === "scoping" && j.scope)).length,
-        inProgress: jobs.filter((j) => ["submitted", "scoping", "in_design", "changes_requested", "approved", "printing"].includes(j.status)).length,
-        deliveredThisMonth: jobs.filter((j) => j.status === "delivered" && j.updatedAt.startsWith(month)).length,
-      },
-      actionNeeded: jobs.filter((j) => nextAction(db, j)?.actor === "client" && j.status !== "delivered").map((j) => ({ job: toSummary(j), label: nextAction(db, j)!.label })),
-      recentJobs: [...jobs].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 6).map(toSummary),
+      openJobs: open.map(toSummary),
+      needsYou: open.flatMap((j) => {
+        const p = j.status === "proof_ready" && latestProof(db, u, j);
+        if (!p) return [];
+        const { file, pages, createdAt } = toProof(db, u, p);
+        if (!file) return [];
+        return [{ job: toSummary(j), version: p.version, thumbUrl: pages[0]!.thumbUrl, uploadedBy: file.uploadedBy, uploadedAt: createdAt }];
+      }),
       activity,
-    };
+    } satisfies ClientOverview;
   }
+  const byDue = (a: { dueAt: string }, b: { dueAt: string }) => a.dueAt.localeCompare(b.dueAt);
+  const work = (list: DbJob[]): WorkItem[] =>
+    [...list].sort(byDue).flatMap((j) => {
+      const p = latestProof(db, u, j);
+      if (!p) return [];
+      return [{ job: toSummary(j), version: p.version, uploadedAt: p.createdAt, openComments: openComments(db, p), ...(j.proofreader ? { proofreader: j.proofreader } : {}) }];
+    });
   return {
     counts: {
-      newRequests: jobs.filter((j) => j.status === "submitted").length,
       dueIn48h: jobs.filter((j) => ACTIVE.includes(j.status) && Date.parse(j.dueAt) <= soon && Date.parse(j.dueAt) >= Date.now()).length,
-      awaitingClient: jobs.filter((j) => nextAction(db, j)?.actor === "client" && j.status !== "delivered").length,
+      awaitingClient: jobs.filter((j) => nextAction(db, u, j)?.actor === "client" && j.status !== "delivered").length,
       overdue: jobs.filter(overdue).length,
     },
-    myQueue: jobs.filter((j) => j.assignee?.id === u.id && ACTIVE.includes(j.status)).sort((a, b) => a.dueAt.localeCompare(b.dueAt)).map(toSummary),
-    changesRequested: jobs.filter((j) => j.status === "changes_requested").map(toSummary),
+    myQueue: jobs.filter((j) => (j.assignee?.id === u.id || j.proofreader?.id === u.id) && ACTIVE.includes(j.status)).sort(byDue).map(toSummary),
+    toCheck: work(jobs.filter((j) => j.status === "internal_check")),
+    returned: work(jobs.filter((j) => j.status === "in_design" && latestProof(db, u, j)?.check.status === "returned")),
+    changesRequested: work(jobs.filter((j) => j.status === "changes_requested")),
     activity,
-  };
+  } satisfies StaffOverview;
+});
+
+// reports
+on("GET", "/reports", ({ db, query }) => {
+  need(me(db), "reports.view");
+  const r = buildReport(db, parse(ReportFilter, Object.fromEntries(query)));
+  return { ...r, late: (r.late as DbJob[]).map(toSummary) };
 });
 
 // jobs
-
 on("GET", "/jobs", ({ db, query }) => {
   const u = me(db);
   const status = query.get("status")?.split(",").filter(Boolean);
   const q = query.get("q")?.toLowerCase().trim();
-  const mine = query.get("assignee") === "me";
-  const items = visibleJobs(db, u)
+  const view = query.get("view");
+  if (view) need(u, "jobs.viewAll");
+  const set = query.get("report");
+  if (set) need(u, "reports.view");
+  const week = query.get("week");
+  if (week && !/^\d{1,2}$/.test(week)) throw new HttpError(422, "validation_failed", "Unknown week.");
+  const reported = set && reportJobs(db, parse(ReportSet, set), parse(ReportFilter, Object.fromEntries(query)), week ? Number(week) : undefined);
+  const matches = view ? inView(db, parse(JobView, view)) : (j: DbJob) => !reported || reported.has(j.id);
+  const assignee = query.get("assignee");
+  const proofreader = isStaff(u) ? query.get("proofreader") : null; // clients can't ask about people
+  const org = query.get("org");
+  const items = jobsFor(db, u)
     .filter((j) => !status?.length || status.includes(j.status))
     .filter((j) => !q || `${j.number} ${j.title} ${j.organisation.name} ${j.service.name}`.toLowerCase().includes(q))
-    .filter((j) => !mine || j.assignee?.id === u.id)
+    .filter(matches)
+    .filter((j) => !assignee || !isStaff(u) || (assignee === "none" ? !j.assignee : j.assignee?.id === assignee))
+    .filter((j) => !proofreader || j.proofreader?.id === proofreader)
+    .filter((j) => !org || j.organisation.id === org)
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     .map(toSummary);
   return { items, nextCursor: null };
@@ -199,9 +408,15 @@ on("GET", "/jobs", ({ db, query }) => {
 
 on("POST", "/jobs", ({ db, body }) => {
   const u = me(db);
-  if (isStaff(u)) throw new HttpError(403, "forbidden", "Requests are submitted by clients.");
+  need(u, "jobs.request", "Requests are submitted by clients.");
   const data = parse(NewJobRequest, body);
-  const org = db.orgs.find((o) => o.id === u.orgId)!;
+  const j = createJob(db, u, db.orgs.find((o) => o.id === u.orgId)!, data);
+  log(db, u, j, "created", "submitted a new request", data.priority === "urgent" ? "New urgent request" : "New request");
+  return toJob(db, u, j);
+});
+/** Saves the job as submitted. The caller logs it, because who should hear about it differs. */
+function createJob(db: Db, u: DbUser, org: DbOrg, data: NewJobRequest): DbJob {
+  if (Date.parse(data.dueAt) < Date.now()) throw new HttpError(422, "validation_failed", "Choose a deadline in the future.", { dueAt: "Choose a deadline in the future." });
   db.seq++;
   const at = now();
   const j: DbJob = {
@@ -216,40 +431,96 @@ on("POST", "/jobs", ({ db, body }) => {
     priority: data.priority,
     dueAt: data.dueAt,
     timeZone: data.timeZone,
-    revisions: { used: 0, allowed: org.agreement.revisionsAllowedDefault },
+    revisions: { used: 0 },
     createdAt: at,
     updatedAt: at,
   };
   db.jobs.unshift(j);
+  db.stages.push({ jobId: j.id, from: null, to: "submitted", byId: u.id, at });
   for (const upId of data.uploadIds ?? []) completeUpload(db, u, upId, j.id);
-  log(db, u, j, "created", "submitted a new request", data.priority === "urgent" ? "New urgent request" : "New request");
-  return toJob(db, j);
+  return j;
+}
+
+on("GET", "/jobs/:id", ({ db, params }) => toJob(db, me(db), getJob(db, me(db), params.id!)));
+
+/** Fewer finished jobs than this doesn't make someone the client's usual designer. */
+const USUAL_DESIGNER = 3;
+function designersFor(db: Db, orgId: string, proofreaderId?: string): DesignerChoice {
+  const open = openJobs(db).map((o) => o.job);
+  const items = db.users
+    .filter((x) => canTake(x, "designer") && x.id !== proofreaderId)
+    .sort((a, b) => Number(b.role === "designer") - Number(a.role === "designer") || a.name.localeCompare(b.name))
+    .map((x) => ({
+      person: summary(x),
+      openJobs: open.filter((o) => o.assignee?.id === x.id).length,
+      finishedForClient: db.jobs.filter((o) => o.organisation.id === orgId && o.assignee?.id === x.id && ["delivered", "closed"].includes(o.status)).length,
+    }));
+  const [best] = [...items].sort((a, b) => b.finishedForClient - a.finishedForClient || a.openJobs - b.openJobs);
+  return { items, ...(best && best.finishedForClient >= USUAL_DESIGNER ? { suggestedId: best.person.id } : {}) };
+}
+on("GET", "/jobs/:id/designers", ({ db, params }) => {
+  const u = me(db);
+  need(u, "jobs.manage");
+  const j = getJob(db, u, params.id!);
+  return designersFor(db, j.organisation.id, j.proofreader?.id);
+});
+on("GET", "/organisations/:id/designers", ({ db, params }) => {
+  need(me(db), "jobs.manage");
+  return designersFor(db, getOrg(db, params.id!).id);
 });
 
-on("GET", "/jobs/:id", ({ db, params }) => toJob(db, getJob(db, me(db), params.id!)));
+type Part = "designer" | "proofreader";
+const FIELD = { designer: "assignee", proofreader: "proofreader" } as const;
+const canTake = (x: DbUser, part: Part) => ready(x) && (part === "designer" ? can(x.role, "jobs.work") : x.role === "proofreader" || can(x.role, "jobs.manage"));
+/** The only way someone gets a job, whether by hand, with a new job or when a colleague leaves. */
+function assign(db: Db, u: DbUser, j: DbJob, part: Part, personId: string) {
+  const a = db.users.find((x) => x.id === personId && canTake(x, part));
+  if (!a) throw new HttpError(422, "validation_failed", `Choose an active ${part}.`);
+  if (a.id === j[FIELD[part === "designer" ? "proofreader" : "designer"]]?.id) throw new HttpError(422, "validation_failed", `The designer and proofreader must be different people. ${a.name} already has the other part on ${j.number}.`);
+  j[FIELD[part]] = summary(a);
+  log(db, u, j, "assigned", `assigned a ${part}`, undefined, { note: a.name, internal: part === "proofreader" });
+  if (a.id !== u.id) notify(db, a.id, j, "assigned", `You're the ${part}`);
+}
+function startDesign(db: Db, u: DbUser, j: DbJob) {
+  setStatus(db, u, j, "in_design");
+  log(db, u, j, "status_changed", "started design", "Design has started");
+}
+
+/** Work that came by phone or email, entered for the client. They hear about it once. */
+on("POST", "/organisations/:id/jobs", ({ db, params, body }) => {
+  const u = me(db);
+  need(u, "jobs.manage");
+  const org = activeOrg(db, params.id!);
+  const { askedById, start, ...data } = parse(NewClientJob, body);
+  const contact = db.users.find((x) => x.id === askedById && x.orgId === org.id && x.active);
+  if (!contact) throw new HttpError(422, "validation_failed", "Choose one of this client's contacts.", { askedById: "Choose one of this client's contacts." });
+  const j = createJob(db, u, org, data);
+  log(db, u, j, "created", "created the job", start ? undefined : "New job added", { note: `asked for by ${contact.name}`, both: true });
+  if (start) {
+    j.service = { category: start.serviceCategory, name: SERVICE_LABEL[start.serviceCategory] };
+    assign(db, u, j, "designer", start.assigneeId);
+    assign(db, u, j, "proofreader", start.proofreaderId);
+    startDesign(db, u, j);
+  }
+  return toJob(db, u, j);
+});
 
 on("PATCH", "/jobs/:id", ({ db, params, body }) => {
   const u = me(db);
-  staffOnly(u);
   const j = getJob(db, u, params.id!);
   const p = parse(JobPatch, body);
-  if (p.scope) {
-    if (!["submitted", "scoping"].includes(j.status)) throw new HttpError(409, "invalid_transition", "The scope can only be set before design starts.");
-    j.scope = { summary: p.scope.summary, ...(p.scope.quoteRef ? { quoteRef: p.scope.quoteRef } : {}) };
-    if (p.revisionsAllowed !== undefined) j.revisions.allowed = p.revisionsAllowed;
-    if (j.status === "submitted") setStatus(j, "scoping");
-    log(db, u, j, "scope_set", "set the scope", "Scope ready to accept");
-  } else if (p.revisionsAllowed !== undefined) {
-    j.revisions.allowed = Math.max(p.revisionsAllowed, j.revisions.used);
-    log(db, u, j, "scope_set", `set the revision allowance to ${j.revisions.allowed}`);
+  // Designers may only pick a returned proof back up; everything else is job management.
+  const pickUp = j.status === "changes_requested" && p.status === "in_design" && Object.keys(p).length === 1;
+  need(u, pickUp ? "jobs.work" : "jobs.manage");
+  if (p.assigneeId) assign(db, u, j, "designer", p.assigneeId);
+  if (p.proofreaderId) assign(db, u, j, "proofreader", p.proofreaderId);
+  if (p.dueAt && p.dueAt !== j.dueAt) {
+    if (!p.dueReason) throw new HttpError(422, "validation_failed", "Say why the due date is moving.", { dueReason: "Say why the due date is moving." });
+    db.dueChanges.push({ jobId: j.id, from: j.dueAt, to: p.dueAt, reason: p.dueReason, byId: u.id, at: now() });
+    const moved = movedDue(j.dueAt, p.dueAt, j.timeZone);
+    j.dueAt = p.dueAt;
+    log(db, u, j, "due_changed", moved, "Due date changed", { note: p.dueReason, both: true });
   }
-  if (p.assigneeId) {
-    const a = db.users.find((x) => x.id === p.assigneeId && isStaff(x));
-    if (!a) throw new HttpError(422, "validation_failed", "Choose a team member.");
-    j.assignee = summary(a);
-    log(db, u, j, "assigned", `assigned the job to ${a.name}`);
-  }
-  if (p.dueAt) j.dueAt = p.dueAt;
   if (p.serviceCategory && p.serviceCategory !== j.service.category) {
     j.service = { category: p.serviceCategory, name: SERVICE_LABEL[p.serviceCategory] };
     log(db, u, j, "status_changed", `changed the service to ${SERVICE_LABEL[p.serviceCategory]}`);
@@ -257,47 +528,45 @@ on("PATCH", "/jobs/:id", ({ db, params, body }) => {
   // Resuming a held job returns it to the stage where it was paused.
   if (p.status && j.status === "on_hold" && ACTIVE.includes(p.status)) p.status = j.heldFrom ?? p.status;
   if (p.status && p.status !== j.status) {
-    assertPatchTransition(u, j, p.status, db);
+    assertPatchTransition(j, p.status, db);
+    const resumed = j.status === "on_hold";
+    if (j.status === "submitted" && p.status === "in_design") {
+      startDesign(db, u, j);
+      return toJob(db, u, j);
+    }
     if (p.status === "on_hold") j.heldFrom = j.status;
-    setStatus(j, p.status);
+    setStatus(db, u, j, p.status);
+    const note = p.status === "closed" ? deleteVersions(db, j) : undefined;
     const titles: Partial<Record<JobStatus, string>> = { delivered: "Final files delivered", printing: "Sent to print — final files ready to download", on_hold: "Job put on hold", cancelled: "Job cancelled" };
-    const text = p.status === "delivered" ? "delivered the final files" : p.status === "printing" ? "marked the job as printing" : `moved the job to ${p.status.replace("_", " ")}`;
-    log(db, u, j, p.status === "delivered" || p.status === "printing" ? "file_delivered" : "status_changed", text, titles[p.status]);
+    const text = p.status === "delivered" ? "delivered the final files" : p.status === "printing" ? "marked the job as printing" : p.status === "on_hold" ? "put the job on hold" : p.status === "closed" ? "closed the job" : resumed ? "resumed the job" : `moved the job to ${words(p.status)}`;
+    log(db, u, j, p.status === "delivered" || p.status === "printing" ? "file_delivered" : "status_changed", text, titles[p.status], note ? { note } : {});
   }
-  return toJob(db, j);
-});
-
-on("POST", "/jobs/:id/accept-scope", ({ db, params }) => {
-  const u = me(db);
-  if (isStaff(u)) throw new HttpError(403, "forbidden", "The client accepts the scope.");
-  const j = getJob(db, u, params.id!);
-  if (j.status !== "scoping" || !j.scope) throw new HttpError(409, "invalid_transition", "There's no scope waiting for acceptance.");
-  j.scope.acceptedAt = now();
-  setStatus(j, "in_design");
-  log(db, u, j, "scope_accepted", "accepted the scope — design has started", "Scope accepted");
-  return toJob(db, j);
+  return toJob(db, u, j);
 });
 
 on("POST", "/jobs/:id/cancel", ({ db, params, body }) => {
   const u = me(db);
   const j = getJob(db, u, params.id!);
-  const allowed = u.role === "admin" ? !["delivered", "closed", "cancelled"].includes(j.status) : !isStaff(u) && ["submitted", "scoping"].includes(j.status);
+  if (isStaff(u)) need(u, "jobs.manage");
+  const allowed = isStaff(u) ? !["delivered", "closed", "cancelled"].includes(j.status) : j.status === "submitted";
   if (!allowed) throw new HttpError(409, "invalid_transition", "This job can no longer be cancelled here. Message the team instead.");
-  setStatus(j, "cancelled");
+  setStatus(db, u, j, "cancelled");
   log(db, u, j, "status_changed", `cancelled the job${body?.reason ? `: ${body.reason}` : ""}`, "Job cancelled");
-  return toJob(db, j);
+  return toJob(db, u, j);
 });
 
 on("GET", "/jobs/:id/activity", ({ db, params }) => {
-  const j = getJob(db, me(db), params.id!);
-  return { items: db.activity.filter((a) => a.jobId === j.id), nextCursor: null };
+  const u = me(db);
+  const j = getJob(db, u, params.id!);
+  return { items: eventsFor(db, u).filter((a) => a.jobId === j.id), nextCursor: null };
 });
 
 // uploads + files
 on("POST", "/uploads", ({ db, body }) => {
   me(db);
   const up = { id: id("upl"), fileName: String(body.fileName), mimeType: String(body.mimeType || "application/octet-stream"), sizeBytes: Number(body.sizeBytes), purpose: body.purpose, ...(body.jobId ? { jobId: body.jobId } : {}) };
-  if (up.sizeBytes > 2 * 1024 ** 3) throw new HttpError(413, "too_large", "Files can be up to 2 GB each.");
+  const max = db.settings.maxUploadMb;
+  if (!(up.sizeBytes <= max * 1024 ** 2)) throw new HttpError(413, "too_large", `Files can be up to ${fmtLimit(max)} each.`);
   db.uploads.push(up);
   return { uploadId: up.id, uploadUrl: `mock://storage/${up.id}`, method: "PUT", headers: {}, expiresAt: new Date(Date.now() + 3_600_000).toISOString() };
 });
@@ -312,25 +581,30 @@ function completeUpload(db: Db, u: DbUser, uploadId: string, jobId?: string) {
 on("POST", "/uploads/:id/complete", ({ db, params }) => {
   const u = me(db);
   const up = db.uploads.find((x) => x.id === params.id);
+  if (up?.purpose === "proof") throw new HttpError(422, "validation_failed", "Send proofs from the job page.");
+  const job = up?.jobId ? getJob(db, u, up.jobId) : undefined;
   if (up?.purpose === "deliverable") {
-    staffOnly(u);
+    need(u, "jobs.work");
     const j = getJob(db, u, up.jobId!);
     if (!["approved", "printing", "delivered"].includes(j.status)) throw new HttpError(409, "invalid_transition", "Final files can be added once a proof is approved.");
   }
-  if (up?.jobId) getJob(db, u, up.jobId);
   const { jobId: _j, ...f } = completeUpload(db, u, params.id!);
+  if (job) log(db, u, job, "file_uploaded", `uploaded ${f.kind === "deliverable" ? "a final file" : "a file"}`, undefined, { note: f.name });
   return f;
 });
 on("GET", "/jobs/:id/files", ({ db, params, query }) => {
-  const j = getJob(db, me(db), params.id!);
-  const kind = query.get("kind");
-  return { items: db.files.filter((f) => f.jobId === j.id && (!kind || f.kind === kind)).map(({ jobId: _j, ...f }) => f) };
-});
-on("GET", "/files", ({ db }) => {
   const u = me(db);
-  const jobs = visibleJobs(db, u);
+  const j = getJob(db, u, params.id!);
+  const kind = query.get("kind");
+  return { items: db.files.filter((f) => f.jobId === j.id && canSeeFile(db, u, f) && (!kind || f.kind === kind)).map(({ jobId: _j, ...f }) => f) };
+});
+on("GET", "/files", ({ db, query }) => {
+  const u = me(db);
+  const org = query.get("org"); // everything for one client, not only final files
+  if (org) need(u, "clients.manage");
+  const jobs = jobsFor(db, u).filter((j) => !org || j.organisation.id === org);
   const items = db.files
-    .filter((f) => f.kind === "deliverable")
+    .filter((f) => org || f.kind === "deliverable")
     .flatMap(({ jobId, ...f }) => {
       const j = jobs.find((x) => x.id === jobId);
       return j && (isStaff(u) || canClientDownload(j.status)) ? [{ ...f, job: toSummary(j) }] : [];
@@ -342,7 +616,7 @@ on("GET", "/files/:id/download", ({ db, params }) => {
   const u = me(db);
   const f = db.files.find((x) => x.id === params.id);
   const j = f?.jobId ? visibleJobs(db, u).find((x) => x.id === f.jobId) : undefined;
-  if (!f || (f.jobId && !j)) throw new HttpError(404, "not_found", "File not found.");
+  if (!f || (f.jobId && !j) || !canSeeFile(db, u, f)) throw new HttpError(404, "not_found", "File not found.");
   // Clients can download only once Viora marks the job printing or delivered.
   if (!isStaff(u) && !(j && canClientDownload(j.status))) throw new HttpError(403, "download_locked", "Downloads open once your job is marked printing or delivered.");
   return { name: f.name };
@@ -350,78 +624,112 @@ on("GET", "/files/:id/download", ({ db, params }) => {
 
 // proofs
 on("GET", "/jobs/:id/proofs", ({ db, params }) => {
-  const j = getJob(db, me(db), params.id!);
-  return { items: db.proofs.filter((p) => p.jobId === j.id).sort((a, b) => b.version - a.version).map((p) => toProof(db, p)) };
+  const u = me(db);
+  const j = getJob(db, u, params.id!);
+  return { items: db.proofs.filter((p) => p.jobId === j.id && canSeeProof(u, p)).sort(newestFirst).map((p) => toProof(db, u, p)) };
 });
 on("POST", "/jobs/:id/proofs", ({ db, params, body }) => {
   const u = me(db);
-  staffOnly(u);
+  need(u, "jobs.work");
   const j = getJob(db, u, params.id!);
   if (!["in_design", "changes_requested"].includes(j.status)) throw new HttpError(409, "invalid_transition", "A proof can be uploaded while the job is in design or after changes are requested.");
   const f = completeUpload(db, u, body.uploadId, j.id);
-  const version = db.proofs.filter((p) => p.jobId === j.id).length + 1;
+  const earlier = db.proofs.filter((p) => p.jobId === j.id);
+  const version = earlier.filter(released).length + 1; // returned proofs don't use up a number the client would miss
+  const attempt = earlier.filter((p) => p.version === version).length + 1;
   const pageCount = j.service.category === "publication_design" ? 4 : 2;
-  const p = { id: id("prf"), jobId: j.id, version, fileId: f.id, pageCount, createdAt: now(), ...(body.note ? { note: String(body.note) } : {}) };
+  const p: DbProof = { id: id("prf"), jobId: j.id, version, attempt, check: { status: "waiting" }, fileId: f.id, pageCount, createdAt: now(), ...(body.note ? { note: String(body.note) } : {}) };
   db.proofs.push(p);
-  setStatus(j, "proof_ready");
-  log(db, u, j, "proof_uploaded", `uploaded proof v${version}`, `Proof v${version} is ready for review`);
-  return toProof(db, p);
+  setStatus(db, u, j, "internal_check");
+  log(db, u, j, "proof_uploaded", `uploaded proof v${version} for the internal check`, undefined, { internal: true });
+  if (j.proofreader) notify(db, j.proofreader.id, j, "proof_uploaded", `Proof v${version} is ready to check`);
+  else for (const m of db.users) if (m.active && m.id !== u.id && can(m.role, "jobs.manage")) notify(db, m.id, j, "proof_uploaded", `Proof v${version} needs a proofreader`);
+  return toProof(db, u, p);
+});
+on("POST", "/proofs/:id/check", ({ db, params, body }) => {
+  const u = me(db);
+  const { result, note } = parse(ProofCheckRequest, body);
+  need(u, result === "skip" ? "proofs.skipCheck" : "proofs.check");
+  const { p, j } = getProof(db, u, params.id!);
+  if (j.status !== "internal_check" || p.check.status !== "waiting") throw new HttpError(409, "invalid_transition", "This proof isn't waiting for the internal check.");
+  const uploader = db.files.find((f) => f.id === p.fileId)?.uploadedBy.id;
+  if (result !== "skip" && uploader === u.id) throw new HttpError(403, "own_proof", "Someone else has to check a proof you uploaded.");
+  const done = { by: summary(u), at: now(), ...(note ? { note } : {}) };
+  if (result === "return") {
+    if (!note && !db.comments.some((c) => c.proofId === p.id && !c.resolved)) throw new HttpError(422, "comment_required", "Add at least one comment or a note, so the designer knows what to fix.");
+    p.check = { status: "returned", ...done };
+    setStatus(db, u, j, "in_design"); // not a client revision round
+    log(db, u, j, "proof_check", `returned proof v${p.version} to the designer`, undefined, { internal: true, ...(note ? { note } : {}) });
+    for (const to of new Set([uploader, j.assignee?.id])) if (to && to !== u.id) notify(db, to, j, "proof_check", `Proof v${p.version} was returned by the internal check`);
+    return toJob(db, u, j);
+  }
+  if (result === "skip" && (note ?? "").length < 5) throw new HttpError(422, "reason_required", "Say why this proof skips the check.");
+  p.check = { status: result === "skip" ? "skipped" : "passed", ...done };
+  setStatus(db, u, j, "proof_ready");
+  // The first the client hears of this proof.
+  log(db, u, j, "proof_uploaded", `shared proof v${p.version} for review`, `Proof v${p.version} is ready for review`, { note: `${result === "skip" ? "Internal check skipped" : "Passed the internal check"}${note ? `: ${note}` : ""}` });
+  if (j.assignee && j.assignee.id !== u.id) notify(db, j.assignee.id, j, "proof_check", `Proof v${p.version} was sent to the client`);
+  return toJob(db, u, j);
 });
 on("GET", "/proofs/:id", ({ db, params }) => {
   const u = me(db);
-  const p = db.proofs.find((x) => x.id === params.id);
-  if (!p) throw new HttpError(404, "not_found", "Proof not found.");
-  getJob(db, u, p.jobId);
-  return toProof(db, p);
+  return toProof(db, u, getProof(db, u, params.id!).p);
 });
 on("GET", "/proofs/:id/comments", ({ db, params }) => {
   const u = me(db);
-  const p = db.proofs.find((x) => x.id === params.id);
-  if (!p) throw new HttpError(404, "not_found", "Proof not found.");
-  getJob(db, u, p.jobId);
-  return { items: db.comments.filter((c) => c.proofId === p.id) };
+  const { p } = getProof(db, u, params.id!);
+  return { items: db.comments.filter((c) => c.proofId === p.id && (isStaff(u) || !c.internal)) };
 });
 on("POST", "/proofs/:id/comments", ({ db, params, body }) => {
   const u = me(db);
-  const p = db.proofs.find((x) => x.id === params.id);
-  if (!p) throw new HttpError(404, "not_found", "Proof not found.");
-  const j = getJob(db, u, p.jobId);
-  if (p.decision) throw new HttpError(409, "proof_closed", "This proof already has a decision.");
-  // Only body/page/x/y come from the request; identity fields are set by the server.
-  const c = parse(ProofCommentSchema, { body: body?.body, page: body?.page, x: body?.x, y: body?.y, id: id("cmt"), proofId: p.id, author: summary(u), resolved: false, createdAt: now() });
+  const { p, j } = getProof(db, u, params.id!);
+  // Proofreaders comment during the check only; after that the conversation is with the client.
+  if (released(p) || !can(u.role, "proofs.check")) need(u, "proofs.comment");
+  if (p.decision || p.check.status === "returned") throw new HttpError(409, "proof_closed", "This proof already has a decision.");
+  const parentId = body?.parentId;
+  const parent = db.comments.find((c) => c.id === parentId && c.proofId === p.id && !c.parentId && (isStaff(u) || !c.internal));
+  const internal = !released(p) || !!parent?.internal;
+  if (parentId !== undefined && !parent) throw new HttpError(422, "validation_failed", "That comment can't be replied to.");
+  // Only body/page/x/y/parentId come from the request; identity fields are set by the server.
+  const c = parse(ProofCommentSchema, { body: body?.body, page: body?.page, x: body?.x, y: body?.y, parentId, id: id("cmt"), proofId: p.id, author: summary(u), resolved: false, createdAt: now(), ...(internal ? { internal } : {}) });
   db.comments.push(c);
-  log(db, u, j, "comment_added", `commented on proof v${p.version}`);
+  log(db, u, j, "comment_added", `${parentId ? "replied" : "commented"} on proof v${p.version}`, undefined, { internal });
   return c;
 });
 on("PATCH", "/proof-comments/:id", ({ db, params, body }) => {
   const u = me(db);
-  staffOnly(u);
+  need(u, "jobs.work");
   const c = db.comments.find((x) => x.id === params.id);
-  if (!c) throw new HttpError(404, "not_found", "Comment not found.");
+  const p = db.proofs.find((x) => x.id === c?.proofId);
+  if (!c || !p) throw new HttpError(404, "not_found", "Comment not found.");
+  const j = getJob(db, u, p.jobId);
   c.resolved = Boolean(body.resolved);
+  log(db, u, j, "comment_resolved", `${c.resolved ? "marked a comment as fixed" : "reopened a comment"} on proof v${p.version}`, undefined, { note: c.body, internal: !!c.internal });
   return c;
 });
 on("POST", "/proofs/:id/decision", ({ db, params, body }) => {
   const u = me(db);
-  if (isStaff(u)) throw new HttpError(403, "forbidden", "Only the client approves or requests changes.");
-  const p = db.proofs.find((x) => x.id === params.id);
-  if (!p) throw new HttpError(404, "not_found", "Proof not found.");
-  const j = getJob(db, u, p.jobId);
-  if (j.status !== "proof_ready" || p.decision) throw new HttpError(409, "invalid_transition", "This proof isn't waiting for a decision.");
+  const onBehalf = can(u.role, "proofs.decideOnBehalf");
+  if (!onBehalf) need(u, "proofs.decide", "Only the client approves or requests changes.");
+  const { p, j } = getProof(db, u, params.id!);
+  if (j.status !== "proof_ready" || !released(p) || p.decision) throw new HttpError(409, "invalid_transition", "This proof isn't waiting for a decision.");
   const note = body.note ? String(body.note).trim() : undefined;
+  if (onBehalf && (!note || note.length < 5)) throw new HttpError(422, "reason_required", "Say how and when the client gave this decision.");
+  const decided = { by: summary(u), at: now(), ...(note ? { note } : {}), ...(onBehalf ? { onBehalf } : {}) };
+  const suffix = onBehalf ? " on behalf of the client" : "";
+  const opts = { both: onBehalf, ...(onBehalf && note ? { note } : {}) };
   if (body.decision === "request_changes") {
-    if (!note && !db.comments.some((c) => c.proofId === p.id)) throw new HttpError(422, "comment_required", "Add at least one comment or a note describing the changes.");
-    if (j.revisions.used >= j.revisions.allowed) throw new HttpError(409, "revision_limit_reached", `All ${j.revisions.allowed} revision rounds in the scope have been used. Message the team to extend the scope.`);
+    if (!note && !db.comments.some((c) => c.proofId === p.id && !c.internal)) throw new HttpError(422, "comment_required", "Add at least one comment or a note describing the changes.");
     j.revisions.used++;
-    p.decision = { value: "changes_requested", by: summary(u), at: now(), ...(note ? { note } : {}) };
-    setStatus(j, "changes_requested");
-    log(db, u, j, "proof_decision", `requested changes on proof v${p.version}`, `Changes requested on proof v${p.version}`);
+    p.decision = { value: "changes_requested", ...decided };
+    setStatus(db, u, j, "changes_requested");
+    log(db, u, j, "proof_decision", `requested changes on proof v${p.version}${suffix}`, `Changes requested on proof v${p.version}`, opts);
   } else if (body.decision === "approve") {
-    p.decision = { value: "approved", by: summary(u), at: now(), ...(note ? { note } : {}) };
-    setStatus(j, "approved");
-    log(db, u, j, "proof_decision", `approved proof v${p.version}`, `Proof v${p.version} approved`);
+    p.decision = { value: "approved", ...decided };
+    setStatus(db, u, j, "approved");
+    log(db, u, j, "proof_decision", `approved proof v${p.version}${suffix}`, `Proof v${p.version} approved`, opts);
   } else throw new HttpError(422, "validation_failed", "Choose approve or request changes.");
-  return { proof: toProof(db, p), job: toJob(db, j) };
+  return { proof: toProof(db, u, p), job: toJob(db, u, j) };
 });
 
 // messages
@@ -437,7 +745,7 @@ on("POST", "/jobs/:id/messages", ({ db, params, body }) => {
   if (!text) throw new HttpError(422, "validation_failed", "Write a message first.", { body: "Write a message first." });
   const m = { id: id("msg"), jobId: j.id, author: summary(u), body: text, attachmentIds: [], createdAt: now() };
   db.messages.push(m);
-  log(db, u, j, "message_posted", "posted a message", `New message from ${u.name}`);
+  log(db, u, j, "message_posted", "posted a message", `New message from ${isStaff(u) ? STUDIO.name : u.name}`);
   return { ...m, attachments: [] };
 });
 
@@ -454,69 +762,274 @@ on("POST", "/notifications/read", ({ db, body }) => {
   return null;
 });
 
-// organisations, team, account
-const toOrg = (db: Db, o: Db["orgs"][number]) => ({
+// clients, team, account
+const openNow = (db: Db) => openJobs(db).map((o) => o.job);
+const access = (u: DbUser) => ({ ...summary(u), email: u.email, active: u.active, ...(u.invitedAt ? { invitedAt: u.invitedAt } : {}) });
+const toOrg = (db: Db, o: DbOrg) => ({
   ...o,
-  contacts: db.users.filter((u) => u.orgId === o.id).map((u) => ({ ...summary(u), email: u.email })),
-  activeJobs: db.jobs.filter((j) => j.organisation.id === o.id && ACTIVE.includes(j.status)).length,
+  contacts: db.users.filter((u) => u.orgId === o.id).map(access),
+  openJobs: openNow(db).filter((j) => j.organisation.id === o.id).length,
 });
+/** The client as owners and admins see it: with how the work is going. */
+function toClients(db: Db, orgs: DbOrg[]): ClientRecord[] {
+  const open = openNow(db);
+  const report = buildReport(db, { weeks: 12 }).clients;
+  return orgs.map((o) => {
+    const { overdue, fewer, lastRequestAt } = clientNow(db, o.id, open);
+    const f = report.find((c) => c.organisation.id === o.id)?.figures;
+    return { ...toOrg(db, o), overdue, fewer: fewer && !o.archivedAt, ...(lastRequestAt ? { lastRequestAt } : {}), delivered: f?.delivered ?? 0, onTime: f?.onTime ?? 0 };
+  });
+}
+function getOrg(db: Db, orgId: string) {
+  const o = db.orgs.find((x) => x.id === orgId);
+  if (!o) throw new HttpError(404, "not_found", "Client not found.");
+  return o;
+}
+function activeOrg(db: Db, orgId: string) {
+  const o = getOrg(db, orgId);
+  if (o.archivedAt) throw new HttpError(409, "archived", "This client is archived. Restore it first.");
+  return o;
+}
+function uniqueName(db: Db, name: string, except?: string) {
+  if (db.orgs.some((o) => o.id !== except && o.name.toLowerCase() === name.toLowerCase())) throw new HttpError(422, "validation_failed", "There is already a client with this name.", { name: "There is already a client with this name." });
+}
+/** Adds someone who can sign in once they accept. Sending the email comes with the real backend (09, step B2). */
+function invitePerson(db: Db, who: Invite, rest: Pick<DbUser, "role" | "timeZone"> & { orgId?: string }) {
+  if (db.users.some((x) => x.email.toLowerCase() === who.email.toLowerCase())) throw new HttpError(422, "validation_failed", "Someone already uses this email.", { email: "Someone already uses this email." });
+  const u: DbUser = { id: id("usr"), name: who.name, email: who.email, active: true, invitedAt: now(), notificationPrefs: { email: true }, ...rest };
+  db.users.push(u);
+  return u;
+}
+/** Access on, access off, or the invite again: the same for contacts and the team. */
+function setAccess(db: Db, by: DbUser, p: DbUser, { active, resendInvite }: ContactPatch) {
+  if (resendInvite) {
+    if (!p.active || !p.invitedAt) throw new HttpError(409, "not_invited", `${p.name} isn't waiting for an invite.`);
+    p.invitedAt = now();
+    audit(db, by, `sent ${p.name} the invite again`, p.orgId);
+  }
+  if (active === undefined || active === p.active) return;
+  p.active = active;
+  if (active && p.invitedAt) p.invitedAt = now(); // never signed in, so they need a new invite
+  audit(db, by, `${active ? "gave access back to" : "removed access for"} ${p.name}`, p.orgId);
+}
+
 on("GET", "/organisations", ({ db }) => {
-  staffOnly(me(db));
-  return { items: db.orgs.map((o) => toOrg(db, o)), nextCursor: null };
+  need(me(db), "clients.manage");
+  return { items: toClients(db, db.orgs).sort((a, b) => a.name.localeCompare(b.name)), nextCursor: null };
 });
 on("GET", "/organisations/:id", ({ db, params }) => {
-  staffOnly(me(db));
-  const o = db.orgs.find((x) => x.id === params.id);
-  if (!o) throw new HttpError(404, "not_found", "Client not found.");
-  return toOrg(db, o);
+  need(me(db), "clients.manage");
+  return toClients(db, [getOrg(db, params.id!)])[0];
 });
+on("POST", "/organisations", ({ db, body }) => {
+  const u = me(db);
+  need(u, "clients.manage");
+  const { contact, ...data } = parse(NewClient, body);
+  uniqueName(db, data.name);
+  const o: DbOrg = { ...data, id: id("org"), createdAt: now() };
+  db.orgs.push(o);
+  audit(db, u, "added the client", o.id);
+  const c = invitePerson(db, contact, { role: "client", orgId: o.id, timeZone: "Europe/London" });
+  audit(db, u, `invited ${c.name}`, o.id);
+  return toClients(db, [o])[0];
+});
+/** How each change reads in the history. Long texts aren't repeated there. */
+const CLIENT_FIELDS: Record<string, { name: string; show?: (v: string) => string }> = {
+  name: { name: "name", show: String },
+  type: { name: "type of business", show: (v) => v.replaceAll("_", " ") },
+  country: { name: "country", show: String },
+  mainService: { name: "main service", show: (v) => SERVICE_LABEL[v as keyof typeof SERVICE_LABEL] },
+  engagementModel: { name: "engagement", show: (v) => v.replaceAll("_", " ") },
+  standardTurnaround: { name: "standard turnaround", show: String },
+  fileSpecs: { name: "file specifications" },
+  whiteLabelNotes: { name: "white-label notes" },
+};
 on("PATCH", "/organisations/:id", ({ db, params, body }) => {
-  adminOnly(me(db));
-  const o = db.orgs.find((x) => x.id === params.id);
-  if (!o) throw new HttpError(404, "not_found", "Client not found.");
-  if (body.agreement) {
-    const a = Agreement.partial().safeParse(body.agreement);
-    if (!a.success) throw new HttpError(422, "validation_failed", "Check the agreement fields.");
-    o.agreement = { ...o.agreement, ...a.data };
+  const u = me(db);
+  need(u, "clients.manage");
+  const { archived, agreement, ...details } = parse(ClientPatch, body);
+  if (archived === false) {
+    const o = getOrg(db, params.id!);
+    if (o.archivedAt) audit(db, u, "restored the client", o.id);
+    delete o.archivedAt;
   }
-  if (body.mainService && body.mainService in SERVICE_LABEL) o.mainService = body.mainService;
-  return toOrg(db, o);
+  const o = activeOrg(db, params.id!);
+  if (details.name) uniqueName(db, details.name, o.id);
+  const flat = () => ({ name: o.name, type: o.type, country: o.country, mainService: o.mainService, ...o.agreement }) as Record<string, string | number | undefined>;
+  const before = flat();
+  Object.assign(o, details);
+  o.agreement = { ...o.agreement, ...agreement };
+  if (o.name !== before.name) for (const j of db.jobs) if (j.organisation.id === o.id) j.organisation = { id: o.id, name: o.name };
+  for (const [k, v] of Object.entries(flat())) {
+    const old = before[k];
+    if ((v ?? "") === (old ?? "")) continue;
+    const { name, show } = CLIENT_FIELDS[k]!;
+    audit(db, u, show ? `changed the ${name} from ${old ? show(String(old)) : "nothing"} to ${v ? show(String(v)) : "nothing"}` : `changed the ${name}`, o.id);
+  }
+  if (archived) {
+    const n = openNow(db).filter((j) => j.organisation.id === o.id).length;
+    if (n) throw new HttpError(409, "open_jobs", `Finish or cancel the ${n === 1 ? "open job" : `${n} open jobs`} first.`);
+    o.archivedAt = now();
+    audit(db, u, "archived the client", o.id);
+  }
+  return toClients(db, [o])[0];
+});
+on("GET", "/organisations/:id/history", ({ db, params }) => {
+  const u = me(db);
+  need(u, "clients.manage");
+  const o = getOrg(db, params.id!);
+  const jobs = new Set(db.jobs.filter((j) => j.organisation.id === o.id).map((j) => j.id));
+  const changes = db.audit.filter((a) => a.orgId === o.id).map((a): HistoryEvent => ({ id: a.id, at: a.at, actor: summary(db.users.find((x) => x.id === a.byId)!), text: a.text }));
+  return { items: [...changes, ...eventsFor(db, u).filter((a) => jobs.has(a.jobId))].sort((a, b) => b.at.localeCompare(a.at)), nextCursor: null };
 });
 on("POST", "/organisations/:id/invites", ({ db, params, body }) => {
-  adminOnly(me(db));
-  const o = db.orgs.find((x) => x.id === params.id);
-  if (!o) throw new HttpError(404, "not_found", "Client not found.");
-  if (!/^\S+@\S+\.\S+$/.test(body.email ?? "") || !String(body.name ?? "").trim()) throw new HttpError(422, "validation_failed", "Enter a name and a valid email.");
-  const u: DbUser = { id: id("usr"), name: String(body.name).trim(), email: body.email, role: "client", active: true, orgId: o.id, timeZone: "Europe/London", notificationPrefs: { email: true } };
-  db.users.push(u);
-  return { inviteId: id("inv") };
+  const by = me(db);
+  need(by, "clients.manage");
+  const o = activeOrg(db, params.id!);
+  const u = invitePerson(db, parse(Invite, body), { role: "client", orgId: o.id, timeZone: db.users.find((x) => x.orgId === o.id)?.timeZone ?? "Europe/London" });
+  audit(db, by, `invited ${u.name}`, o.id);
+  return access(u);
+});
+on("PATCH", "/organisations/:id/contacts/:contactId", ({ db, params, body }) => {
+  const by = me(db);
+  need(by, "clients.manage");
+  const o = activeOrg(db, params.id!);
+  const c = db.users.find((x) => x.id === params.contactId && x.orgId === o.id);
+  if (!c) throw new HttpError(404, "not_found", "Contact not found.");
+  setAccess(db, by, c, parse(ContactPatch, body));
+  return access(c);
 });
 on("GET", "/organisation", ({ db }) => {
   const u = me(db);
   const o = db.orgs.find((x) => x.id === u.orgId);
-  if (!o) throw new HttpError(404, "not_found", "No organisation.");
-  return toOrg(db, o);
+  if (!o) throw new HttpError(404, "not_found", "No organization.");
+  const org = toOrg(db, o);
+  return { ...org, contacts: org.contacts.filter((c) => c.active) };
 });
+
+function toMember(db: Db, u: DbUser, open = openNow(db)): TeamRecord {
+  const has = (part: Part) => open.filter((j) => j[FIELD[part]]?.id === u.id).length;
+  return { ...access(u), load: workload(onDesk(open, u)), designing: has("designer"), proofreading: has("proofreader") };
+}
 on("GET", "/team", ({ db }) => {
-  staffOnly(me(db));
-  return { items: db.users.filter(isStaff).map((u) => ({ ...summary(u), email: u.email, active: u.active })) };
+  need(me(db), "team.manage");
+  const open = openNow(db);
+  return { items: db.users.filter(isStaff).map((u) => toMember(db, u, open)).sort((a, b) => a.name.localeCompare(b.name)) };
 });
+const senior = (r: Role) => r === "owner" || r === "admin";
 on("POST", "/team/invites", ({ db, body }) => {
-  adminOnly(me(db));
-  if (!/^\S+@\S+\.\S+$/.test(body.email ?? "") || !String(body.name ?? "").trim() || !["staff", "admin"].includes(body.role)) throw new HttpError(422, "validation_failed", "Enter a name, a valid email and a role.");
-  db.users.push({ id: id("usr"), name: String(body.name).trim(), email: body.email, role: body.role, active: true, timeZone: "Asia/Kolkata", notificationPrefs: { email: true } });
-  return { inviteId: id("inv") };
+  const by = me(db);
+  need(by, "team.manage");
+  const { role, ...who } = parse(TeamInvite, body);
+  if (senior(role)) need(by, "team.manageAdmins", "Only an owner can add admins or owners.");
+  const u = invitePerson(db, who, { role, timeZone: "Asia/Kolkata" });
+  audit(db, by, `invited ${u.name} to the team as ${role}`);
+  return toMember(db, u);
+});
+on("PATCH", "/team/:id", ({ db, params, body }) => {
+  const by = me(db);
+  need(by, "team.manage");
+  const p = db.users.find((x) => x.id === params.id && isStaff(x));
+  if (!p) throw new HttpError(404, "not_found", "Person not found.");
+  const { role = p.role, active = p.active, resendInvite, ...to } = parse(TeamPatch, body);
+  if (senior(p.role) || senior(role)) need(by, "team.manageAdmins", "Only an owner can add, change or deactivate admins and owners.");
+  // An owner who hasn't accepted the invite can't run anything yet, so they don't count.
+  const lastOwner = p.role === "owner" && ready(p) && !db.users.some((x) => x.id !== p.id && x.role === "owner" && ready(x));
+  if (lastOwner && (role !== "owner" || !active)) throw new HttpError(409, "last_owner", `${p.name} is the only owner. Add a second owner first.`);
+  if (role !== p.role) {
+    audit(db, by, `changed ${p.name}'s role from ${p.role} to ${role}`);
+    p.role = role;
+  }
+  setAccess(db, by, p, { active, resendInvite });
+  // Nothing may be left with someone who can no longer do it.
+  for (const part of ["designer", "proofreader"] as const) {
+    if (canTake(p, part)) continue;
+    const jobs = openNow(db).filter((j) => j[FIELD[part]]?.id === p.id);
+    const next = to[`${part}Id`];
+    if (jobs.length && !next) throw new HttpError(422, "handover_required", `Choose a ${part} for ${p.name}'s ${jobs.length === 1 ? "open job" : `${jobs.length} open jobs`}.`, { [`${part}Id`]: `Choose a ${part}.` });
+    for (const j of jobs) assign(db, by, j, part, next!);
+  }
+  return toMember(db, p);
 });
 on("GET", "/me", ({ db }) => toMe(db, me(db)));
 on("PATCH", "/me", ({ db, body }) => {
   const u = me(db);
+  const before = { ...u };
   if (body.name !== undefined) {
     if (!String(body.name).trim()) throw new HttpError(422, "validation_failed", "Enter your name.", { name: "Enter your name." });
     u.name = String(body.name).trim();
   }
   if (body.timeZone) u.timeZone = body.timeZone;
-  if (body.notificationPrefs) u.notificationPrefs = body.notificationPrefs;
+  if (body.notificationPrefs) u.notificationPrefs = { email: Boolean(body.notificationPrefs.email) };
+  if (u.name !== before.name) audit(db, u, `changed their name from ${before.name} to ${u.name}`, u.orgId);
+  if (u.timeZone !== before.timeZone) audit(db, u, `changed their time zone from ${before.timeZone} to ${u.timeZone}`, u.orgId);
+  if (u.notificationPrefs.email !== before.notificationPrefs.email) audit(db, u, `turned email notifications ${u.notificationPrefs.email ? "on" : "off"}`, u.orgId);
   return toMe(db, u);
+});
+
+// settings and activity log
+on("GET", "/settings", ({ db }) => {
+  need(me(db), "settings.manage", "Only an owner can open settings.");
+  return db.settings;
+});
+on("GET", "/settings/new-client", ({ db }) => {
+  need(me(db), "clients.manage");
+  const { engagementModel, standardTurnaround } = db.settings;
+  return { engagementModel, standardTurnaround };
+});
+const SETTING: { [K in keyof StudioSettings]: { name: string; show: (v: StudioSettings[K]) => string } } = {
+  engagementModel: { name: "the default engagement", show: (v) => v.replaceAll("_", " ") },
+  standardTurnaround: { name: "the default turnaround", show: String },
+  maxUploadMb: { name: "the largest upload", show: fmtLimit },
+  askAfterMonths: { name: "when to ask about final files", show: (v) => `${v} months` },
+};
+on("PATCH", "/settings", ({ db, body }) => {
+  const u = me(db);
+  need(u, "settings.manage", "Only an owner can change settings.");
+  const p = parse(SettingsPatch, body);
+  const change = <K extends keyof StudioSettings>(k: K, to: StudioSettings[K] | undefined) => {
+    const from = db.settings[k];
+    if (to === undefined || to === from) return;
+    db.settings[k] = to;
+    audit(db, u, `changed ${SETTING[k].name} from ${SETTING[k].show(from)} to ${SETTING[k].show(to)}`);
+    db.audit[0]!.settings = true;
+  };
+  for (const k of Object.keys(SETTING) as (keyof StudioSettings)[]) change(k, p[k]);
+  return db.settings;
+});
+
+const PROOF_EVENTS: ActivityEvent["type"][] = ["proof_uploaded", "proof_check", "proof_decision", "comment_added", "comment_resolved"];
+/** Job events and every other change as one list, newest first. */
+function fullLog(db: Db): LogEntry[] {
+  const jobs = new Map(db.jobs.map((j) => [j.id, j]));
+  const people = new Map(db.users.map((x) => [x.id, x]));
+  const orgs = new Map(db.orgs.map((o) => [o.id, { id: o.id, name: o.name }]));
+  return [
+    ...db.activity.map(({ id, at, actor, type, jobId, text, note }): LogEntry => {
+      const j = jobs.get(jobId)!;
+      return { id, at, actor, text, ...(note ? { note } : {}), kind: PROOF_EVENTS.includes(type) ? "proof" : "job", job: { id: j.id, number: j.number, title: j.title }, organisation: j.organisation };
+    }),
+    ...db.audit.map(({ id, at, byId, text, orgId, settings }): LogEntry => {
+      const kind: LogKind = settings ? "settings" : orgId ? "client" : "team";
+      return { id, at, actor: summary(people.get(byId)!), text, kind, ...(orgId ? { organisation: orgs.get(orgId)! } : {}) };
+    }),
+  ].sort((a, b) => b.at.localeCompare(a.at));
+}
+on("GET", "/log", ({ db, query }) => {
+  need(me(db), "log.view");
+  const f = parse(LogFilter, Object.fromEntries(query));
+  const since = f.days ? new Date(Date.now() - f.days * 86_400_000).toISOString() : "";
+  const q = f.q?.toLowerCase();
+  const found = fullLog(db).filter(
+    (e) =>
+      e.at >= since &&
+      (!f.by || e.actor.id === f.by) &&
+      (!f.org || e.organisation?.id === f.org) &&
+      (!f.kind || e.kind === f.kind) &&
+      (!q || [e.text, e.note, e.actor.name, e.job?.number, e.job?.title, e.organisation?.name].some((v) => v?.toLowerCase().includes(q))),
+  );
+  // ponytail: "show more" asks for a longer list. Page with a cursor once the log has many thousands of entries.
+  return { items: f.limit ? found.slice(0, f.limit) : found, total: found.length };
 });
 
 // ---------------------------------------------------------------- entry
@@ -529,7 +1042,8 @@ export function handle(method: string, url: string, body: unknown): unknown {
     if (!match) continue;
     const result = h({ db, params: match.groups ?? {}, query: new URLSearchParams(qs), body });
     if (method !== "GET") saveDb(db);
-    return result;
+    const viewer = db.users.find((x) => x.id === sessionStorage.getItem(SESSION_KEY));
+    return viewer && !isStaff(viewer) ? asStudio(result) : result;
   }
   throw new HttpError(404, "not_found", `No mock for ${method} ${path}`);
 }

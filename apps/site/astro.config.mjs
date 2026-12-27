@@ -3,19 +3,6 @@ import { defineConfig } from "astro/config";
 import sitemap from "@astrojs/sitemap";
 import tailwindcss from "@tailwindcss/vite";
 
-/** Dev-only routes (component gallery). Never injected into production builds. */
-const devRoutes = {
-  name: "viora-dev-routes",
-  hooks: {
-    /** @param {{ command: string, injectRoute: (r: { pattern: string, entrypoint: string }) => void }} opts */
-    "astro:config:setup": ({ command, injectRoute }) => {
-      if (command === "dev") {
-        injectRoute({ pattern: "/dev/gallery", entrypoint: "./src/dev/gallery.astro" });
-      }
-    },
-  },
-};
-
 export default defineConfig({
   site: "https://vioramemoriesinprints.com",
   output: "static",
@@ -27,9 +14,8 @@ export default defineConfig({
     inlineStylesheets: "auto",
   },
   integrations: [
-    devRoutes,
     sitemap({
-      filter: (page) => !/\/(dev|contact\/thank-you|404|legal)(\/|$)/.test(page),
+      filter: (page) => !/\/(contact\/thank-you|404|legal)(\/|$)/.test(page),
     }),
   ],
   vite: {

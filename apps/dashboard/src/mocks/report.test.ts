@@ -86,7 +86,7 @@ describe("report on the demo data", () => {
     const kavya = report("checker=usr_kavya");
     same(kavya.current!, "checker=usr_kavya");
     same(report("org=org_northshire&service=print_marketing&assignee=usr_sneha").current!, "org=org_northshire&service=print_marketing&assignee=usr_sneha");
-  });
+  }, 20_000); // hundreds of queries: 3 s alone, longer when the computer is busy
 
   it("adds up, and agrees with the overview", () => {
     const r = report();

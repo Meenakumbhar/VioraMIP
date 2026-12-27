@@ -15,6 +15,8 @@ export const COMPANY = "Viora Memories In Prints Pvt Ltd";
 export interface Faq {
   q: string;
   a: string;
+  /** The service a question is about, shown above it. */
+  topic?: string;
   /** Answer states a policy the business hasn't approved yet — shown highlighted as "to be confirmed". */
   tbc?: boolean;
 }
@@ -28,7 +30,6 @@ export interface Service {
   deliverables: string[];
   industries: string[];
   related: ServiceKey[];
-  faq: Faq[];
 }
 
 export const SERVICES: Service[] = [
@@ -53,11 +54,6 @@ export const SERVICES: Service[] = [
     ],
     industries: ["Newspaper publishers", "Magazine & book publishers", "Commercial printers"],
     related: ["C", "D", "G"],
-    faq: [
-      { q: "Can you follow our existing style guide and templates?", a: "Yes. We work from your style guide, page plans and templates, and agree file specifications during scoping." },
-      { q: "Can you support recurring daily or weekly deadlines?", a: "Yes. Monthly design support gives you recurring capacity for regular publications, with schedules agreed up front." },
-      { q: "Who is responsible for editorial accuracy?", a: "You are. We check layout, typography, images, dimensions and export settings against the brief; factual accuracy, legal review, ad approval and final sign-off stay with the publisher." },
-    ],
   },
   {
     key: "B",
@@ -77,10 +73,6 @@ export const SERVICES: Service[] = [
     ],
     industries: ["Creative & marketing agencies", "Corporate teams", "Brands & organizations"],
     related: ["D", "E", "G"],
-    faq: [
-      { q: "Can you work from our brand guidelines?", a: "Yes. Artwork is created from your guidelines, references and approved templates." },
-      { q: "Do you handle one-off projects as well as ongoing work?", a: "Both. Engagements can be project-based, monthly, or overflow support during busy periods." },
-    ],
   },
   {
     key: "C",
@@ -100,9 +92,6 @@ export const SERVICES: Service[] = [
     ],
     industries: ["Commercial printers", "Creative & marketing agencies", "Brands & organizations"],
     related: ["A", "E", "G"],
-    faq: [
-      { q: "Can you prepare files to our printer's specification?", a: "Yes. File specifications are agreed during scoping and checked before handover." },
-    ],
   },
   {
     key: "D",
@@ -121,10 +110,6 @@ export const SERVICES: Service[] = [
     ],
     industries: ["Creative & marketing agencies", "Newspaper publishers", "Corporate teams", "Brands & organizations"],
     related: ["B", "A", "E"],
-    faq: [
-      { q: "Which formats do you deliver?", a: "Digital assets are delivered in the formats and sizes agreed during scoping — for example PNG, JPG, SVG or interactive PDF." },
-      { q: "Do you build websites?", a: "We design website graphics and digital assets. Website development is not part of the standard service." },
-    ],
   },
   {
     key: "E",
@@ -143,10 +128,6 @@ export const SERVICES: Service[] = [
     ],
     industries: ["Corporate teams", "Brands & organizations", "Creative & marketing agencies"],
     related: ["B", "C", "D"],
-    faq: [
-      { q: "Can you create templates our team can reuse?", a: "Yes. Presentation and communication templates can be supplied in the formats your team already uses, agreed during scoping." },
-      { q: "Do you provide brand strategy?", a: "We apply and extend existing brands — logo applications, guidelines, templates and collateral. Brand strategy is not part of the standard service." },
-    ],
   },
   {
     key: "F",
@@ -166,10 +147,6 @@ export const SERVICES: Service[] = [
     ],
     industries: ["Funeral directors & memorial providers", "Celebrants & stationery providers", "Commercial printers"],
     related: ["C", "G", "A"],
-    faq: [
-      { q: "Do you work directly with families?", a: "No. We work with businesses — funeral directors, celebrants, stationery providers and printers — who serve families. The work can be delivered under your brand." },
-      { q: "Can you work to short turnarounds?", a: "Turnaround is agreed per engagement. Overflow and urgent support is scoped around availability." },
-    ],
   },
 ];
 
@@ -224,12 +201,6 @@ export const STEPS = [
   { name: "Deliver", short: "Agreed formats, with support for future cycles.", detail: "We deliver the approved files in the agreed formats and support future cycles where required." },
 ];
 
-/** What clients typically supply (How We Work). */
-export const CLIENT_INPUTS = ["Copy and editorial content", "Images and advertisements", "Brand assets and templates", "Specifications and schedules", "Approval contacts"];
-
-/** Quality checks we run before handover (How We Work). */
-export const QUALITY_CHECKS = ["Layout consistency and typography", "Image placement and resolution", "Dimensions, bleed and margins", "File formats and export settings", "Comparison with the brief"];
-
 export const MODELS = [
   { name: "Project-based", text: "Defined assignments with agreed deliverables, milestones and fees." },
   { name: "Monthly design support", text: "Recurring capacity for regular publications and ongoing creative requirements." },
@@ -270,18 +241,47 @@ export const PILLARS = [
   { name: "Our creative team", text: "Dependable design capacity behind the scenes, without adding to your headcount." },
 ];
 
-export const HOME_FAQ: Faq[] = [
-  { q: "Can you use our templates?", a: "Yes. We work in your templates, style guides and page plans, and agree file specifications during scoping." },
-  { q: "Can we start with a trial project?", a: "Many partnerships start with a single project, so you can see our work and process before committing to more. Tell us what would be useful." },
-  { q: "Do you support recurring newspaper deadlines?", a: "Yes. Monthly design support gives you recurring capacity for daily, weekly or monthly titles, with schedules agreed up front." },
-  { q: "Can you work under our brand?", a: "Yes. White-label delivery means no Viora branding on your files; we follow your standards and processes." },
-  { q: "Can you sign an NDA?", a: "Yes. An NDA is available for every engagement.", tbc: true },
-  { q: "How do we share files securely?", a: "Through the cloud folders or secure links agreed during scoping. File retention and handling follow your written agreement.", tbc: true },
-  { q: "Which formats can you deliver?", a: "Approved files are supplied in the press-ready or digital formats agreed during scoping." },
-  { q: "How are revisions handled?", a: "Revision rounds are agreed during scoping, before work begins. Consolidated feedback per round keeps things fast and clear." },
-  { q: "Can you support multiple publications or brands?", a: "Yes. Each publication or brand keeps its own templates, specifications and approval contacts." },
-  { q: "What if a brief or deadline changes?", a: "Tell us as early as possible. We'll confirm what's achievable and any effect on schedule or fees before we continue." },
-  { q: "Is printing included?", a: "No. We supply design and press-ready files only; printing, physical fulfillment and shipping are not part of our service." },
+/** Every question on the site, shown on How we work. */
+export const FAQ_GROUPS: { name: string; items: Faq[] }[] = [
+  {
+    name: "Working with us",
+    items: [
+      { q: "Can you use our templates?", a: "Yes. We work in your templates, style guides and page plans, and agree file specifications during scoping." },
+      { q: "Can we start with a trial project?", a: "Many partnerships start with a single project, so you can see our work and process before committing to more. Tell us what would be useful." },
+      { q: "Do you support recurring newspaper deadlines?", a: "Yes. Monthly design support gives you recurring capacity for daily, weekly or monthly titles, with schedules agreed up front." },
+      { q: "How do we share files securely?", a: "Through the cloud folders or secure links agreed during scoping. File retention and handling follow your written agreement.", tbc: true },
+      { q: "Which formats can you deliver?", a: "Approved files are supplied in the press-ready or digital formats agreed during scoping." },
+      { q: "How are revisions handled?", a: "Revision rounds are agreed during scoping, before work begins. Consolidated feedback per round keeps things fast and clear." },
+      { q: "Can you support multiple publications or brands?", a: "Yes. Each publication or brand keeps its own templates, specifications and approval contacts." },
+      { q: "What if a brief or deadline changes?", a: "Tell us as early as possible. We'll confirm what's achievable and any effect on schedule or fees before we continue." },
+      { q: "Is printing included?", a: "No. We supply design and press-ready files only; printing, physical fulfillment and shipping are not part of our service." },
+    ],
+  },
+  {
+    name: "White-label",
+    items: [
+      { q: "Will our customers ever see Viora's name?", a: "No. White-label work carries your brand, not ours, and is delivered to you to present as part of your own service." },
+      { q: "Who speaks to our end client?", a: "You do. We communicate with your team and approval contacts; any other arrangement is agreed in writing.", tbc: true },
+      { q: "Can you sign our NDA?", a: "Yes. An NDA is available for every engagement, and we can work with yours.", tbc: true },
+      { q: "Who owns final and source files?", a: "Ownership, licensing and file retention are set out in your written agreement before work begins.", tbc: true },
+      { q: "How do we communicate day to day?", a: "Through email, shared cloud folders, video calls, messaging and your agreed project tools — scheduled around your time zone." },
+    ],
+  },
+  {
+    name: "Our services",
+    items: [
+      { topic: "Publication design", q: "Who is responsible for editorial accuracy?", a: "You are. We check layout, typography, images, dimensions and export settings against the brief; factual accuracy, legal review, ad approval and final sign-off stay with the publisher." },
+      { topic: "Creative design", q: "Can you work from our brand guidelines?", a: "Yes. Artwork is created from your guidelines, references and approved templates." },
+      { topic: "Creative design", q: "Do you handle one-off projects as well as ongoing work?", a: "Both. Engagements can be project-based, monthly, or overflow support during busy periods." },
+      { topic: "Print & marketing", q: "Can you prepare files to our printer's specification?", a: "Yes. File specifications are agreed during scoping and checked before handover." },
+      { topic: "Digital design", q: "Which digital formats do you deliver?", a: "Digital assets are delivered in the formats and sizes agreed during scoping — for example PNG, JPG, SVG or interactive PDF." },
+      { topic: "Digital design", q: "Do you build websites?", a: "We design website graphics and digital assets. Website development is not part of the standard service." },
+      { topic: "Branding & corporate", q: "Can you create templates our team can reuse?", a: "Yes. Presentation and communication templates can be supplied in the formats your team already uses, agreed during scoping." },
+      { topic: "Branding & corporate", q: "Do you provide brand strategy?", a: "We apply and extend existing brands — logo applications, guidelines, templates and collateral. Brand strategy is not part of the standard service." },
+      { topic: "Specialist stationery", q: "Do you work directly with families?", a: "No. We work with businesses — funeral directors, celebrants, stationery providers and printers — who serve families. The work can be delivered under your brand." },
+      { topic: "Specialist stationery", q: "Can you work to short turnarounds?", a: "Turnaround is agreed per engagement. Overflow and urgent support is scoped around availability." },
+    ],
+  },
 ];
 
 export const WHITE_LABEL_AUDIENCES = [

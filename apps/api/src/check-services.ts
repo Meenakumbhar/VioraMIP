@@ -18,7 +18,7 @@ const checks: Record<string, () => Promise<string>> = {
     try {
       const { rows } = await db.query("select current_setting('server_version') v, (select count(*)::int from information_schema.tables where table_schema not in ('pg_catalog','information_schema')) n");
       const region = host.match(/[a-z]{2}-[a-z]+-\d/)?.[0] ?? "unknown";
-      return `Postgres ${rows[0].v}, ${host.endsWith(".neon.tech") ? "Neon" : "not Neon"}, region ${region}${region === "eu-central-1" ? " (Frankfurt)" : " (NOT Frankfurt)"}, ${rows[0].n} tables`;
+      return `Postgres ${rows[0].v}, ${host.endsWith(".neon.tech") ? "Neon" : "not Neon"}, region ${region}${region === "us-east-2" ? " (Ohio)" : " (NOT Ohio, where the API runs)"}, ${rows[0].n} tables`;
     } finally {
       await db.end();
     }

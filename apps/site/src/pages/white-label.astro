@@ -5,7 +5,6 @@ import Card from "../components/Card.astro";
 import Checklist from "../components/Checklist.astro";
 import Chip from "../components/Chip.astro";
 import CtaBand from "../components/CtaBand.astro";
-import Faq from "../components/Faq.astro";
 import Heading from "../components/Heading.astro";
 import PageHero from "../components/PageHero.astro";
 import Section from "../components/Section.astro";
@@ -18,13 +17,6 @@ const PILLARS = [
   { name: "Your brand", text: "No Viora branding on any file. Work follows your brand standards, templates and agreed processes." },
   { name: "Your client relationship", text: "You stay the face to your customer; we communicate with your team, behind the scenes." },
   { name: "Your workflow", text: "Approval contacts, templates and file specifications are agreed up front, so work fits your process." },
-];
-const FAQ = [
-  { q: "Will our customers ever see Viora's name?", a: "No. White-label work carries your brand, not ours, and is delivered to you to present as part of your own service." },
-  { q: "Who speaks to our end client?", a: "You do. We communicate with your team and approval contacts; any other arrangement is agreed in writing.", tbc: true },
-  { q: "Can you sign our NDA?", a: "Yes. An NDA is available for every engagement, and we can work with yours.", tbc: true },
-  { q: "Who owns final and source files?", a: "Ownership, licensing and file retention are set out in your written agreement before work begins.", tbc: true },
-  { q: "How do we communicate day to day?", a: "Through email, shared cloud folders, video calls, messaging and your agreed project tools — scheduled around your time zone." },
 ];
 ---
 
@@ -85,6 +77,5 @@ const FAQ = [
     </div>
   </Section>
 
-  <Faq items={FAQ} theme="offwhite" />
   <CtaBand />
 </PageLayout>

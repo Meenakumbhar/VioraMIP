@@ -29,10 +29,10 @@ const MENU: { groups: Group[] }[] = [
   },
 ];
 const current = (href: string) => (path === href || path.startsWith(href + "/") ? "page" : undefined);
-const link = "rounded-sm py-2 text-small font-semibold text-white/90 underline-offset-8 hover:text-white hover:underline aria-[current=page]:text-white aria-[current=page]:underline";
+const link = "rounded-sm py-2 text-small font-semibold text-heading underline-offset-8 hover:underline aria-[current=page]:underline";
 ---
 
-<header data-theme="navy" class="sticky top-0 z-50 border-b border-navy-700">
+<header data-theme="white" class="sticky top-0 z-50 border-b border-line">
   <div class="container-page flex h-16 items-center justify-between gap-6 lg:h-[72px]">
     <Logo />
 
@@ -86,22 +86,22 @@ const link = "rounded-sm py-2 text-small font-semibold text-white/90 underline-o
     </div>
 
     <details class="group lg:hidden">
-      <summary class="grid size-11 cursor-pointer list-none place-items-center rounded-sm text-white [&::-webkit-details-marker]:hidden" aria-label="Menu">
+      <summary class="grid size-11 cursor-pointer list-none place-items-center rounded-sm text-heading [&::-webkit-details-marker]:hidden" aria-label="Menu">
         <Icon name="menu" size={24} class="group-open:hidden" />
         <Icon name="close" size={24} class="hidden group-open:block" />
       </summary>
-      <div data-theme="navy" class="fixed inset-x-0 top-16 bottom-0 flex flex-col overflow-y-auto border-t border-navy-700">
+      <div data-theme="white" class="fixed inset-x-0 top-16 bottom-0 flex flex-col overflow-y-auto border-t border-line">
         <nav aria-label="Main" class="container-page flex-1 py-6">
-          <details class="group/svc border-b border-navy-700" open={current("/services") === "page"}>
-            <summary class="flex cursor-pointer list-none items-center justify-between py-4 text-h4 font-semibold text-white [&::-webkit-details-marker]:hidden">
+          <details class="group/svc border-b border-line" open={current("/services") === "page"}>
+            <summary class="flex cursor-pointer list-none items-center justify-between py-4 text-h4 font-semibold text-heading [&::-webkit-details-marker]:hidden">
               Services <Icon name="chevron-down" class="transition-transform group-open/svc:rotate-180" />
             </summary>
             <ul class="pb-4">
-              <li><a href="/services" class="block py-2 text-white/90">All services</a></li>
-              {ALL_SERVICES.map((s) => <li><a href={s.href} class="block py-2 text-white/90" aria-current={current(s.href)}>{s.name}</a></li>)}
+              <li><a href="/services" class="block py-2 text-heading">All services</a></li>
+              {ALL_SERVICES.map((s) => <li><a href={s.href} class="block py-2 text-heading" aria-current={current(s.href)}>{s.name}</a></li>)}
             </ul>
           </details>
-          {NAV.map((n) => <a href={n.href} class="block border-b border-navy-700 py-4 text-h4 font-semibold text-white" aria-current={current(n.href)}>{n.label}</a>)}
+          {NAV.map((n) => <a href={n.href} class="block border-b border-line py-4 text-h4 font-semibold text-heading" aria-current={current(n.href)}>{n.label}</a>)}
         </nav>
         <div class="container-page grid gap-3 pb-8">
           <Button href="/contact" size="lg">Request a quote</Button>

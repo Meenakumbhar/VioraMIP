@@ -66,7 +66,7 @@ Keep "Include files outside the root directory" on (the default), so the shared 
 
 ## Deploying the API on Render
 
-Web Service, Node, region Frankfurt, root directory blank.
+Web Service, Node, region Ohio (same as the Neon database), root directory blank.
 
 | Setting | Value |
 |---|---|

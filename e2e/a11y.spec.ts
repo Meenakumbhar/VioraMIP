@@ -22,6 +22,20 @@ test.describe("public site", () => {
   }
 });
 
+test("home: the newspaper page builds as you scroll, and is finished without motion", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await page.goto(SITE);
+  const stamp = page.locator(".ready");
+  const opacity = () => stamp.evaluate((e) => Number(getComputedStyle(e).opacity));
+  await page.locator("#np-title").evaluate((e) => scrollTo({ top: e.getBoundingClientRect().top + scrollY - innerHeight * 0.8, behavior: "instant" }));
+  await expect.poll(opacity).toBe(0);
+  await page.locator("#np-title").evaluate((e) => scrollTo({ top: e.getBoundingClientRect().top + scrollY - 140, behavior: "instant" }));
+  await expect.poll(opacity).toBe(1);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.evaluate(() => scrollTo(0, 0));
+  await expect.poll(opacity).toBe(1);
+});
+
 const signIn = async (page: Page, name: string) => {
   await page.goto(DASH + "/login");
   await page.getByRole("button", { name: new RegExp(name) }).click();

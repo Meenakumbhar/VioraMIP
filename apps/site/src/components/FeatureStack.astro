@@ -1,0 +1,183 @@
+---
+/**
+ * Homepage 02 and 03: two large panels that stack while scrolling. Each drawing builds itself in step with
+ * its list: a newspaper page (02), then one document per partner, each with that partner's own logo (03).
+ * CSS only. Browsers without scroll timelines, and visitors who prefer reduced motion, get the finished
+ * drawing. The drawings are decorative: everything they say is also in the list.
+ */
+import Folio from "./Folio.astro";
+import Icon from "./Icon.astro";
+import { WHITE_LABEL, WHITE_LABEL_AUDIENCES } from "../data/site.ts";
+
+const PANELS = [
+  {
+    id: "np-title", theme: "navy", folio: "02 — For newspaper publishers", art: "Illustrative concept: a newspaper page being laid out",
+    title: "Page layout that meets your press deadlines",
+    lead: "Recurring daily and weekly titles, supplements and special editions — designed in your templates and delivered as press-ready files.",
+    items: ["Pagination, editorial layout and page amendments", "Display and classified advertisements", "Supplements and special editions", "Final file preparation to your specifications"],
+    link: { href: "/services/publication-design", label: "Explore publication design" },
+  },
+  {
+    id: "wl-title", theme: "offwhite", folio: "03 — White-label", art: "Illustrative concept: four documents, each with a different client's logo",
+    title: "Your clients. Your brand. Our creative team.",
+    lead: "Extra design capacity for publishers, printers and agencies — delivered under your name, in your templates and to your standards.",
+    items: WHITE_LABEL_AUDIENCES.slice(0, 4).map((a) => a.name),
+    link: { href: WHITE_LABEL.href, label: "Explore white-label" },
+  },
+];
+const DOCS = ["Your newspaper", "Your print shop", "Your agency", "Your company"];
+---
+
+<section data-theme="white" id="how-we-help" class="py-[var(--section-pad)]" aria-label="For publishers and white-label partners">
+  <div class="stack container-page">
+    {
+      PANELS.map((p, n) => (
+        <section data-theme={p.theme} class="panel" aria-labelledby={p.id}>
+          <div class="flex flex-col justify-center p-6 md:p-10 xl:pl-14">
+            <Folio>{p.folio}</Folio>
+            <h2 id={p.id} class="max-w-[18ch] text-[clamp(1.875rem,1.2rem+1.9vw,3rem)] leading-[1.04] font-normal tracking-[-0.03em] text-balance text-heading uppercase">{p.title}</h2>
+            <p class="mt-5 max-w-[48ch] text-body text-subtle">{p.lead}</p>
+            <ol class="mt-8 grid max-w-[36rem] gap-x-8 gap-y-5 sm:grid-cols-2">
+              {p.items.map((t, i) => (
+                <li class="relative border-t border-line pt-3.5 text-body text-heading">
+                  <span class="part tick bg-warm" style={`--i:${i}`} aria-hidden="true" />
+                  {t}
+                </li>
+              ))}
+            </ol>
+            <a href={p.link.href} class="group mt-8 inline-flex items-center gap-2 self-start border-b border-current pb-1 text-body font-semibold text-heading">
+              {p.link.label} <Icon name="arrow-right" size={16} class="transition-transform group-hover:translate-x-1" />
+            </a>
+          </div>
+          <div class="scene" role="img" aria-label={p.art}>
+            {n === 0 ? (
+              <div class="stage" aria-hidden="true">
+                <div class="part supplement" style="--i:2">
+                  <b>Special<br />Edition</b><i class="pic" /><i class="text" />
+                </div>
+                <div class="page">
+                  <i class="grid-lines" />
+                  <div class="part" style="--i:0">
+                    <div class="masthead">Your Masthead</div>
+                    <div class="dateline"><span>Section A</span><span>Page 1</span></div>
+                    <div class="headline">Your lead story, set in your style</div>
+                  </div>
+                  <div class="part body" style="--i:0.5"><i class="pic" /><i class="text" /><i class="text" /><i class="text" /></div>
+                  <div class="part ads" style="--i:1"><span class="ad">Display ad</span><span class="classified"><b>Classified</b><i class="text" /></span></div>
+                </div>
+                <div class="part crops" style="--i:3"><i /><i /><i /><i /></div>
+                <div class="part ready" style="--i:3.3"><Icon name="check" size={16} /> Press-ready PDF</div>
+              </div>
+            ) : (
+              <div class="stage" aria-hidden="true">
+                {DOCS.map((d, i) => (
+                  <div class={`part doc doc-${i}`} style={`--i:${i}`}>
+                    <div class="logo"><i />{d}</div>
+                    <i class="pic" /><i class="text" />
+                  </div>
+                ))}
+              </div>
+            )}
+            <span class="concept" aria-hidden="true">Illustrative concept</span>
+          </div>
+        </section>
+      ))
+    }
+  </div>
+</section>
+
+<style>
+  .stack { display: grid; gap: 1.5rem; timeline-scope: --next; }
+  .panel {
+    display: grid;
+    /* clip, not hidden: hidden would make a scroll container and stop the scroll timelines */
+    overflow: clip;
+    border-radius: 2rem;
+    timeline-scope: --scene;
+  }
+  .panel[data-theme="navy"] {
+    background: radial-gradient(60% 80% at 90% 20%, rgb(52 120 200 / 0.42), transparent 70%), radial-gradient(40% 55% at 0% 100%, rgb(224 133 106 / 0.18), transparent 70%), var(--color-navy);
+  }
+  .panel[data-theme="offwhite"] { background: linear-gradient(120deg, var(--color-offwhite) 45%, var(--color-blue-50)); }
+  .tick { position: absolute; top: -2px; left: 0; width: 100%; height: 3px; border-radius: 2px; }
+
+  /* The drawing: sized in em, and 1em follows the space available */
+  .scene { position: relative; container-type: size; height: 25rem; view-timeline: --scene block; }
+  .stage { position: absolute; inset: 0; margin: auto; width: 44em; height: 38em; font-size: min(calc(100cqw / 46), calc(100cqh / 40)); }
+  .stage > * { position: absolute; }
+  .stage i { display: block; }
+  .pic { border-radius: 0.2em; background: linear-gradient(160deg, #9fbfe6, var(--color-blue) 60%, var(--color-navy)); }
+  .text { background: repeating-linear-gradient(#c6d0dc 0 0.3em, transparent 0.3em 0.85em); }
+  .concept { position: absolute; right: 1.25rem; bottom: 1rem; font-size: 0.6875rem; font-weight: 600; color: var(--surface-muted); }
+
+  .page, .supplement, .doc { background: #fff; color: var(--color-navy); border-radius: 0.3em; box-shadow: 0 2em 3.5em -1.4em rgb(10 20 36 / 0.55); }
+  .page { left: 4em; top: 2.5em; width: 24em; height: 32em; padding: 1.6em; display: flex; flex-direction: column; gap: 1em; }
+  .grid-lines { position: absolute; inset: 1.6em; background: repeating-linear-gradient(90deg, rgb(52 120 200 / 0.09) 0 4.6em, transparent 4.6em 5.4em); }
+  .page > .part { position: relative; }
+  .masthead { font: 400 2.5em/1 Georgia, "Times New Roman", serif; text-align: center; white-space: nowrap; }
+  .dateline { display: flex; justify-content: space-between; margin-top: 0.8em; padding: 0.35em 0; border-block: 1px solid var(--color-navy); font-size: 0.8em; }
+  .headline { margin-top: 0.5em; font: 700 1.75em/1.08 Georgia, "Times New Roman", serif; text-wrap: balance; }
+  .body { flex: 1; display: grid; grid-template: 7.5em 1fr / repeat(3, 1fr); gap: 0.8em; }
+  .body .pic { grid-column: span 3; }
+  .ads { display: grid; grid-template-columns: 1.5fr 1fr; gap: 0.8em; height: 5.6em; }
+  .ad { display: grid; place-items: center; border-radius: 0.2em; background: var(--color-coral); color: var(--color-charcoal); font-weight: 700; }
+  .classified { display: flex; flex-direction: column; gap: 0.5em; padding: 0.5em; border: 1px solid var(--color-navy); font-size: 0.85em; }
+  .classified .text { flex: 1; }
+  .supplement { --from: translate(-9em, 1em) rotate(0deg); left: 24em; top: 6em; width: 17em; height: 24em; padding: 1.5em 1.5em 1.5em 5em; rotate: 5deg; display: flex; flex-direction: column; gap: 1em; background: linear-gradient(160deg, #fdf4e7, #fbede6); }
+  .supplement b { font: 700 1.9em/1 Georgia, "Times New Roman", serif; }
+  .supplement .pic { flex: 1; background: linear-gradient(160deg, var(--color-gold), var(--color-coral) 55%, var(--color-plum)); }
+  .supplement .text { height: 5em; }
+  .crops { --from: scale(1.08); left: 2em; top: 0.5em; width: 28em; height: 36em; }
+  .crops i { position: absolute; width: 1.4em; height: 1.4em; border: solid var(--color-gold); border-width: 0 2px 2px 0; }
+  .crops i:nth-child(1) { left: 0; top: 0; }
+  .crops i:nth-child(2) { right: 0; top: 0; rotate: 90deg; }
+  .crops i:nth-child(3) { right: 0; bottom: 0; rotate: 180deg; }
+  .crops i:nth-child(4) { left: 0; bottom: 0; rotate: 270deg; }
+  .ready { display: flex; align-items: center; gap: 0.5em; padding: 0.7em 1.2em; border-radius: 99px; background: #fff; color: var(--color-navy); font-size: 1.1em; font-weight: 700; box-shadow: 0 1em 2em -0.6em rgb(10 20 36 / 0.6); left: 19em; top: 27.5em; }
+
+  .doc { --from: translateY(9em); width: 17em; height: 22em; padding: 1.4em; display: flex; flex-direction: column; gap: 1.1em; }
+  .doc .pic { flex: 1; }
+  .doc .text { height: 5.6em; }
+  .logo { display: flex; align-items: center; gap: 0.5em; font-size: 1.25em; font-weight: 700; white-space: nowrap; }
+  .logo i { width: 1.3em; height: 1.3em; flex: none; background: var(--brand); border-radius: var(--mark, 0.3em); }
+  .doc-0 { --brand: var(--color-navy); left: 1em; top: 1em; rotate: -5deg; }
+  .doc-0 .logo { font-family: Georgia, "Times New Roman", serif; }
+  .doc-1 { --brand: var(--color-blue); --mark: 50%; left: 23em; top: 0; rotate: 3deg; }
+  .doc-1 .pic { background: linear-gradient(135deg, #cfdcec, var(--color-blue)); }
+  .doc-2 { --brand: var(--color-coral-deep); --mark: 50% 50% 0 50%; left: 7em; top: 13em; rotate: 2deg; }
+  .doc-2 .pic { background: linear-gradient(135deg, var(--color-gold), var(--color-coral)); }
+  .doc-3 { --brand: var(--color-plum); --mark: 0; left: 26em; top: 15em; rotate: -3deg; }
+  .doc-3 .pic { background: linear-gradient(135deg, #d9c8e8, var(--color-plum)); }
+
+  @media (min-width: 64rem) {
+    .panel { grid-template-columns: 1fr 1.05fr; min-height: 38rem; }
+    .scene { height: auto; }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* Stack only where a whole panel fits under the sticky header, so nothing is ever cut off */
+    @media (min-width: 64rem) and (min-height: 46rem) {
+      .panel { position: sticky; top: 5.5rem; }
+      /* Keyboard focus is never left behind the panel on top */
+      .panel:has(:focus-visible) { z-index: 1; }
+    }
+    @supports (animation-timeline: view()) and (timeline-scope: --a) {
+      /* Ends by 28%: the panel pins at about 32%, and a pinned drawing stops moving */
+      .part {
+        /* Longhands on purpose: the minifier folds the timeline into the `animation` shorthand, which browsers reject */
+        animation-name: build;
+        animation-timing-function: linear;
+        animation-fill-mode: both;
+        animation-timeline: --scene;
+        animation-range: cover calc(6% + var(--i) * 4%) cover calc(15% + var(--i) * 4%);
+      }
+      .tick { --from: scaleX(0); transform-origin: left; }
+      .panel:last-child { view-timeline: --next block; }
+      @media (min-width: 64rem) and (min-height: 46rem) {
+        .panel:first-child { transform-origin: top; animation-name: recede; animation-timing-function: linear; animation-fill-mode: both; animation-timeline: --next; animation-range: entry 10% entry 100%; }
+      }
+    }
+  }
+  @keyframes build { from { opacity: 0; transform: var(--from, translateY(2.5em)); } }
+  @keyframes recede { to { transform: scale(0.95); } }
+</style>

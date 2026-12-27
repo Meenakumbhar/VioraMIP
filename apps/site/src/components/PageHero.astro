@@ -1,6 +1,6 @@
 ---
 /**
- * Navy page hero. Optional breadcrumb, CTAs (default: quote + explore) and a right-hand visual (named slot "visual").
+ * Light blue page hero. Optional breadcrumb, CTAs (default: quote + explore) and a right-hand visual (named slot "visual").
  * Entrance plays once in CSS. The headline (the LCP element) and the visual use transform only, so they paint at once.
  */
 import Button from "./Button.astro";
@@ -21,7 +21,7 @@ const { folio, title, lead, crumbs, ctas = true, display = false, highlight } = 
 const hasVisual = Astro.slots.has("visual");
 ---
 
-<section data-theme="navy" class="glow-navy overflow-hidden pt-14 pb-20 lg:pt-20 lg:pb-28">
+<section data-theme="sky" class="glow-sky overflow-hidden pt-14 pb-20 lg:pt-20 lg:pb-28">
   <div class="container-page grid items-center gap-12 lg:grid-cols-12">
     <div class:list={[hasVisual ? "lg:col-span-7" : "lg:col-span-9"]}>
       {
@@ -31,7 +31,7 @@ const hasVisual = Astro.slots.has("visual");
               {crumbs.map((c, i) => (
                 <li class="flex gap-2">
                   {i > 0 && <span aria-hidden="true">/</span>}
-                  {c.href ? <a href={c.href} class="hover:text-white hover:underline">{c.label}</a> : <span aria-current="page" class="text-white">{c.label}</span>}
+                  {c.href ? <a href={c.href} class="hover:text-heading hover:underline">{c.label}</a> : <span aria-current="page" class="text-heading">{c.label}</span>}
                 </li>
               ))}
             </ol>

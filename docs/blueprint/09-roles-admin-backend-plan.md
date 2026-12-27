@@ -206,9 +206,9 @@ Prices were checked on 2026-12-27, from provider pages where possible and third-
 ### Services to add
 | Need | Service | Free to start | After that |
 |---|---|---|---|
-| **API server** | Render, Frankfurt | 750 hours a month, 0.1 CPU, 512 MB. Sleeps after 15 idle minutes and takes about a minute to wake | $7 a month, always on, 0.5 CPU |
-| **PDF worker** (previews, virus scans) | Google Cloud Run, Frankfurt | A monthly allowance, roughly several hundred proofs by our estimate. Needs a payment card | Pay only for the time it runs |
-| **Database** | Neon Postgres, Frankfurt | 1 GB. Undo covers only the last 6 hours | Pay for use, up to about $20 a month at our size. Undo covers up to 7 days |
+| **API server** | Render, Ohio | 750 hours a month, 0.1 CPU, 512 MB. Sleeps after 15 idle minutes and takes about a minute to wake | $7 a month, always on, 0.5 CPU |
+| **PDF worker** (previews, virus scans) | Google Cloud Run, Columbus, Ohio (`us-east5`) | A monthly allowance, roughly several hundred proofs by our estimate. Needs a payment card | Pay only for the time it runs |
+| **Database** | Neon Postgres, Ohio (`us-east-2`) | 1 GB. Undo covers only the last 6 hours | Pay for use, up to about $20 a month at our size. Undo covers up to 7 days |
 | **Email sending** (invites, password resets, proof ready) | Resend | 3,000 a month, 100 a day | About $20 a month |
 | **Error alerts** | Sentry | One user | About $26 a month |
 | **Business mailbox** on your domain | Any provider you like | Depends on provider | Depends on provider |
@@ -264,7 +264,7 @@ Browser ◀──── files, direct ────▶ R2
 - **Why the API isn't on Vercel:** its functions accept request bodies up to 4.5 MB by default, and a small server is simpler to run.
 - **Why the PDF worker is separate:** a large PDF can use a lot of memory, and would slow the dashboard down for everyone. On Cloud Run it runs only when a proof is uploaded, so there's no monthly fee for waiting.
 - **If the worker fails:** the task is retried, and the team sees "Preview failed, try again" on the proof. The client isn't notified until the previews are ready and the proof has passed the internal check.
-- The API, worker and database should all be in Frankfurt, close to UK and Irish clients. Neon's region can't be changed later without moving the data. Google sets the free allowance at US prices, so it covers a little less in Frankfurt.
+- **Decided 2026-12-27:** the API, worker and database are all in Ohio, because most clients will be in the USA. Neon's region can't be changed later without moving the data. UK and EU clients' data is therefore stored in the USA, so the privacy terms must cover that transfer (§9, question 10).
 
 ---
 
@@ -336,7 +336,7 @@ flowchart TD
 | 3 | Money: do we store a quote value per job? | **Decided 2026-12-27:** no. Money is handled by contract or credit, over email | – |
 | 5 | Do clients see the designer's name? | **Decided 2026-12-27:** no, they see "Viora studio" | – |
 | 6 | Which Vercel plan are you on? | Pro, before real business use | B0 |
-| 7 | Do you already have a Postgres database? | **Decided 2026-12-27:** Neon. The first database was made in Ohio (us-east-2) and is empty; make a new one in Frankfurt before B1 | B1 |
+| 7 | Do you already have a Postgres database? | **Decided 2026-12-27:** Neon, in Ohio. Created and empty | – |
 | 8 | Are Render, Google Cloud Run and Resend acceptable? | **Decided 2026-12-27:** yes, all three | – |
 | 9 | How long do we keep final files and client files after a job closes? (Proof versions go at closing) | 12 months, then ask before deleting | B4 |
 | 10 | Who writes the privacy terms and client data agreement? | A lawyer. UK and EU client data may be handled by a team outside those regions | B8 |

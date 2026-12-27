@@ -1,10 +1,9 @@
 ---
 import PageLayout from "../layouts/PageLayout.astro";
 import Button from "../components/Button.astro";
-import Icon from "../components/Icon.astro";
 import Chip from "../components/Chip.astro";
 import CtaBand from "../components/CtaBand.astro";
-import Faq from "../components/Faq.astro";
+import FeatureStack from "../components/FeatureStack.astro";
 import Folio from "../components/Folio.astro";
 import Heading from "../components/Heading.astro";
 import Section from "../components/Section.astro";
@@ -12,7 +11,7 @@ import SectionHead from "../components/SectionHead.astro";
 import ServiceCard from "../components/ServiceCard.astro";
 import ServiceImage from "../components/ServiceImage.astro";
 import Tbc from "../components/Tbc.astro";
-import { HOME_FAQ, INDUSTRIES, WHITE_LABEL, WHITE_LABEL_AUDIENCES } from "../data/site.ts";
+import { INDUSTRIES } from "../data/site.ts";
 
 const bento = [
   { k: "A", cls: "lg:col-span-7", wide: true },
@@ -92,47 +91,6 @@ const facts = [
     </div>
   </Section>
 
-  {
-    [
-      {
-        theme: "white", id: "np-title", folio: "02 — For newspaper publishers", service: "A" as const, n: 14, flip: false,
-        title: "Pagination and page layout that meets your press deadlines",
-        lead: "Recurring daily and weekly titles, supplements and special editions — designed in your templates and delivered as press-ready files.",
-        items: ["Pagination, editorial layout and page amendments", "Display and classified advertisements", "Supplements and special editions", "Final file preparation to your specifications"],
-        link: { href: "/services/publication-design", label: "Explore publication design" },
-      },
-      {
-        theme: "offwhite", id: "wl-title", folio: "03 — White-label", service: "G" as const, n: 15, flip: true,
-        title: "Your clients. Your brand. Our creative team.",
-        lead: "Extra design capacity for publishers, printers and agencies — delivered under your name, in your templates and to your standards.",
-        items: WHITE_LABEL_AUDIENCES.slice(0, 4).map((a) => a.name),
-        link: { href: WHITE_LABEL.href, label: "Explore white-label" },
-      },
-    ].map((f) => (
-      <section data-theme={f.theme} class="overflow-hidden" aria-labelledby={f.id}>
-        <div class="grid items-stretch lg:grid-cols-2">
-          <ServiceImage service={f.service} n={f.n} height={680} scaleHeight={500} class:list={["rounded-none! lg:h-full! max-lg:h-[320px]! max-lg:text-[14px]!", f.flip && "lg:order-2"]} />
-          <div class:list={["flex flex-col justify-center px-[var(--gutter)] py-[var(--section-pad)]", f.flip ? "lg:pr-20" : "lg:pl-20"]} data-reveal>
-            <Folio>{f.folio}</Folio>
-            <h2 id={f.id} class="max-w-[18ch] text-[clamp(2rem,1.2rem+2.2vw,3.5rem)] leading-[1.02] font-normal tracking-[-0.03em] text-heading uppercase">{f.title}</h2>
-            <p class="mt-6 max-w-[46ch] text-body text-subtle">{f.lead}</p>
-            <ol class="mt-10 grid max-w-[36rem] gap-x-8 gap-y-6 sm:grid-cols-2">
-              {f.items.map((t, i) => (
-                <li class="border-t border-line pt-4">
-                  <span class="block text-folio font-semibold text-subtle">0{i + 1}</span>
-                  <span class="mt-1.5 block text-body text-heading">{t}</span>
-                </li>
-              ))}
-            </ol>
-            <a href={f.link.href} class="group mt-10 inline-flex items-center gap-2 self-start border-b border-current pb-1 text-body font-semibold text-heading">
-              {f.link.label} <Icon name="arrow-right" size={16} class="transition-transform group-hover:translate-x-1" />
-            </a>
-          </div>
-        </div>
-      </section>
-    ))
-  }
-
-  <Faq items={HOME_FAQ} theme="white" />
+  <FeatureStack />
   <CtaBand />
 </PageLayout>

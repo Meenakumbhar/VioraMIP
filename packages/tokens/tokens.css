@@ -15,8 +15,9 @@
 }
 
 @theme {
-  /* ---- brand palette (final, approved 2026-12-19) ---- */
-  --color-navy: #14243a; /* Primary Navy — headings, nav, footer, dark sections */
+  /* ---- brand palette (approved 2026-12-19; lighter blue, option D, approved 2026-12-27) ---- */
+  --color-navy: #1d4068; /* Primary ink blue — headings, footer, dark panels */
+  --color-sky: #e3edf9; /* page heroes */
   --color-blue: #3478c8; /* Accent Blue — buttons, links on white, highlights */
   --color-offwhite: #f4f6f8; /* section backgrounds */
   --color-charcoal: #222b36; /* body text, secondary headings */
@@ -31,11 +32,11 @@
   /* ---- supporting neutrals & states (functional, derived) ---- */
   --color-blue-hover: #2b66ae; /* button hover; white text 5.8:1 */
   --color-muted: #5e6c7c; /* secondary text on white/offwhite */
-  --color-muted-on-navy: #b4c3d2; /* secondary text on navy */
+  --color-muted-on-navy: #c6d5e6; /* secondary text on navy */
   --color-rule: #dce2e9; /* decorative hairlines only */
   --color-input-border: #6f7d8e; /* ≥3:1 UI boundary */
-  --color-navy-800: #1c3150;
-  --color-navy-700: #264263;
+  --color-navy-800: #254c79;
+  --color-navy-700: #33608f;
   --color-blue-50: #e8f0fa;
   --color-success: #1f7a4d;
   --color-success-50: #e8f3ee;
@@ -101,7 +102,7 @@
   --duration-reveal: 650ms;
 }
 
-/* ---- section themes: <section data-theme="white|offwhite|navy"> ----
+/* ---- section themes: <section data-theme="white|offwhite|sky|navy"> ----
    Components use the semantic utilities below (bg-surface, text-heading, …)
    and never need theme-specific code. */
 :root,
@@ -124,6 +125,16 @@
   --surface-link: var(--color-navy); /* blue on offwhite is 4.15:1 — fails for text */
   --surface-rule: var(--color-rule);
   --surface-focus: var(--color-blue);
+}
+[data-theme="sky"] {
+  --surface-bg: var(--color-sky);
+  --surface-card: var(--color-white);
+  --surface-heading: var(--color-navy);
+  --surface-text: var(--color-charcoal);
+  --surface-muted: #4c5d70; /* 5.7:1; the usual muted gray is too light here */
+  --surface-link: var(--color-navy);
+  --surface-rule: #bdd0e6;
+  --surface-focus: var(--color-blue-hover);
 }
 [data-theme="navy"] {
   --surface-bg: var(--color-navy);

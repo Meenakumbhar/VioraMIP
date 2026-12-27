@@ -13,7 +13,8 @@ The public site and the dashboard share **one token set**, published as CSS cust
 | Token | Hex | Role | Share of the page |
 |---|---|---|---|
 | `white` | `#FFFFFF` | Cards, clean spaces, text on dark backgrounds | ~40% |
-| `navy` (Primary Navy) | `#14243A` | Main headings, navigation, footer, dark backgrounds | ~25% |
+| `navy` (Primary ink blue, lightened 2026-12-27) | `#1D4068` | Main headings, footer, dark panels. The menu bar is white | ~15% |
+| `sky` | `#E3EDF9` | Page heroes | ~10% |
 | `offwhite` | `#F4F6F8` | Alternating section backgrounds, content areas | ~20% |
 | `charcoal` | `#222B36` | Body text, secondary headings | ~10% |
 | `blue` (Accent Blue) | `#3478C8` | Buttons, links, highlights, interactive elements | ~5% |
@@ -25,10 +26,10 @@ The earlier warm "feather" accents (plum, coral, gold) and the paper tone are **
 | Token | Hex | Use |
 |---|---|---|
 | `muted` | `#5E6C7C` | Secondary text on white or off-white (5.4 : 1 / 5.0 : 1) |
-| `muted-on-navy` | `#B4C3D2` | Secondary text on navy (8.7 : 1) |
+| `muted-on-navy` | `#C6D5E6` | Secondary text on navy (7.1 : 1) |
 | `rule` | `#DCE2E9` | Hairlines and card borders (decorative only) |
 | `input-border` | `#6F7D8E` | Form field borders (≥3 : 1) |
-| `navy-800` / `navy-700` | `#1C3150` / `#264263` | Raised surfaces and borders on navy |
+| `navy-800` / `navy-700` | `#254C79` / `#33608F` | Raised surfaces and borders on navy |
 | `success` / `warning` / `danger` | `#1F7A4D` / `#9A5B00` / `#B42318` | Dashboard statuses only, each with a 10% tint background |
 
 ### 1.2 Semantic tokens

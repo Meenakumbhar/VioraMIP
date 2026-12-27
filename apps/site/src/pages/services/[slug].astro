@@ -5,7 +5,6 @@ import PageLayout from "../../layouts/PageLayout.astro";
 import Card from "../../components/Card.astro";
 import Chip from "../../components/Chip.astro";
 import CtaBand from "../../components/CtaBand.astro";
-import Faq from "../../components/Faq.astro";
 import Heading from "../../components/Heading.astro";
 import PageHero from "../../components/PageHero.astro";
 import Section from "../../components/Section.astro";
@@ -75,6 +74,5 @@ const FORMATS = [
     <div class="grid gap-6 md:grid-cols-3" data-reveal>{s.related.map((k) => <ServiceCard service={k} />)}</div>
   </Section>
 
-  <Faq items={s.faq} theme="white" />
   <CtaBand />
 </PageLayout>

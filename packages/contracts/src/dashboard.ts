@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { EngagementModel, JobStatus, OrganisationType, Role, ServiceCategory } from "./enums.ts";
+import { EngagementModel, JobStatus, OrganisationType, Role, SERVICE_LABEL, ServiceCategory } from "./enums.ts";
 
 /** Client downloads unlock only at these stages (decided 2026-12-19). */
 export const DOWNLOADABLE_STATUSES = ["printing", "delivered", "closed"] as const satisfies readonly JobStatus[];
@@ -406,6 +406,29 @@ export type NewClient = z.infer<typeof NewClient>;
 /** PATCH /organisations/:id. Archiving is refused while the client has open jobs. An archived client can only be restored. */
 export const ClientPatch = ClientDetails.extend({ agreement: Agreement.partial(), archived: z.boolean() }).partial();
 export type ClientPatch = z.infer<typeof ClientPatch>;
+const ClientTerms = ClientDetails.extend({ agreement: Agreement });
+export type ClientDetailsAndTerms = z.infer<typeof ClientTerms>;
+/** How each change reads in the history. Long texts aren't repeated there. */
+const CLIENT_FIELDS: Record<string, { name: string; show?: (v: string) => string }> = {
+  name: { name: "name", show: String },
+  type: { name: "type of business", show: (v) => v.replaceAll("_", " ") },
+  country: { name: "country", show: String },
+  mainService: { name: "main service", show: (v) => SERVICE_LABEL[v as ServiceCategory] },
+  engagementModel: { name: "engagement", show: (v) => v.replaceAll("_", " ") },
+  standardTurnaround: { name: "standard turnaround", show: String },
+  fileSpecs: { name: "file specifications" },
+  whiteLabelNotes: { name: "white-label notes" },
+};
+/** One sentence for each thing that differs. */
+export function clientChanges(before: ClientDetailsAndTerms, after: ClientDetailsAndTerms): string[] {
+  const flat = (c: ClientDetailsAndTerms) => ({ ...c, ...c.agreement }) as unknown as Record<string, string | undefined>;
+  const [a, b] = [flat(before), flat(after)];
+  return Object.entries(CLIENT_FIELDS).flatMap(([k, { name, show }]) => {
+    const [old, v] = [a[k] ?? "", b[k] ?? ""];
+    if (old === v) return [];
+    return [show ? `changed the ${name} from ${old ? show(old) : "nothing"} to ${v ? show(v) : "nothing"}` : `changed the ${name}`];
+  });
+}
 /** PATCH /organisations/:id/contacts/:contactId */
 export const ContactPatch = z.object({ active: z.boolean().optional(), resendInvite: z.literal(true).optional() });
 export type ContactPatch = z.infer<typeof ContactPatch>;
@@ -431,6 +454,15 @@ export const TeamPatch = z.object({
   resendInvite: z.literal(true).optional(),
 });
 export type TeamPatch = z.infer<typeof TeamPatch>;
+
+/** GET /directory: who is signed in, and the real people and clients they may know about. Only owners and admins get everyone. */
+export const Directory = z.object({
+  me: z.string(),
+  people: z.array(TeamMember.extend({ orgId: z.string().optional() })),
+  clients: z.array(ClientTerms.extend({ id: z.string(), createdAt: z.iso.datetime(), archivedAt: z.iso.datetime().optional() })),
+  log: z.array(z.object({ id: z.string(), at: z.iso.datetime(), byId: z.string(), text: z.string(), orgId: z.string().optional() })),
+});
+export type Directory = z.infer<typeof Directory>;
 
 export const ApiError = z.object({ error: z.object({ code: z.string(), message: z.string(), fields: z.record(z.string(), z.string()).optional() }) });
 export type ApiError = z.infer<typeof ApiError>;

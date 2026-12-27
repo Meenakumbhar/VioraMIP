@@ -21,12 +21,12 @@ export class ApiError extends Error {
 let csrfToken = "";
 export const setCsrfToken = (t: string) => (csrfToken = t);
 
-export async function http<T>(method: "GET" | "POST" | "PATCH", path: string, body?: unknown): Promise<T> {
+export async function http<T>(method: "GET" | "POST" | "PATCH", path: string, body?: unknown, dryRun = false): Promise<T> {
   if (MOCKING) {
     const { handle, HttpError } = await import("../mocks/handlers.ts");
     await new Promise((r) => setTimeout(r, 150 + Math.random() * 300));
     try {
-      return structuredClone(handle(method, path, body)) as T;
+      return structuredClone(handle(method, path, body, dryRun)) as T;
     } catch (e) {
       if (e instanceof HttpError) throw new ApiError(e.status, e.code, e.message, e.fields);
       throw e;

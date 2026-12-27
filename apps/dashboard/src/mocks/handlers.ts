@@ -2,7 +2,7 @@
  * Mock API (DEMO). Implements the dashboard endpoints of docs/blueprint/07 §4 in the browser,
  * including the rules the real backend must enforce: org scoping, status transitions, deleting proofs when a job closes.
  */
-import { can, canClientDownload, ClientPatch, ContactPatch, Invite, JobPatch, JobView, LogFilter, SettingsPatch, NewClient, NewClientJob, NewJobRequest, ProofCheckRequest, ProofComment as ProofCommentSchema, ReportFilter, ReportSet, SERVICE_LABEL, TeamInvite, TeamPatch, type ActivityEvent, type ClientOverview, type ClientRecord, type DesignerChoice, type HistoryEvent, type Job, type JobStatus, type LogEntry, type LogKind, type ManagerOverview, type Me, type Permission, type Proof, type Role, type StaffOverview, type StudioSettings, type TeamRecord, type WorkItem, type Workload } from "@viora/contracts";
+import { can, canClientDownload, clientChanges, ClientPatch, Directory, ContactPatch, Invite, JobPatch, JobView, LogFilter, SettingsPatch, NewClient, NewClientJob, NewJobRequest, ProofCheckRequest, ProofComment as ProofCommentSchema, ReportFilter, ReportSet, SERVICE_LABEL, TeamInvite, TeamPatch, type ActivityEvent, type ClientOverview, type ClientRecord, type DesignerChoice, type HistoryEvent, type Job, type JobStatus, type LogEntry, type LogKind, type ManagerOverview, type Me, type Permission, type Proof, type Role, type StaffOverview, type StudioSettings, type TeamRecord, type WorkItem, type Workload } from "@viora/contracts";
 import { keptAtClose, id, loadDb, movedDue, resetDb, saveDb, summary, type Db, type DbJob, type DbOrg, type DbProof, type DbUser } from "./db.ts";
 import { fmtLimit } from "../lib/format.ts";
 import { pagePreview } from "./pages.ts";
@@ -220,6 +220,27 @@ on("POST", "/auth/login", ({ db, body }) => {
   delete u.invitedAt; // signing in accepts the invite
   sessionStorage.setItem(SESSION_KEY, u.id);
   return { user: toMe(db, u) };
+});
+/** Someone really signed in with Google: the real people, clients and log (already checked by the API) join the demo jobs. */
+on("POST", "/auth/google", ({ db, body }) => {
+  const real = parse(Directory, body);
+  const upsert = <T extends { id: string }>(list: T[], x: T) => {
+    const i = list.findIndex((y) => y.id === x.id);
+    if (i < 0) list.push(x);
+    else list[i] = x;
+  };
+  for (const p of real.people) {
+    const { timeZone = p.id === real.me ? Intl.DateTimeFormat().resolvedOptions().timeZone : "America/New_York", notificationPrefs = { email: true } } = db.users.find((u) => u.id === p.id) ?? {};
+    upsert(db.users, { ...p, timeZone, notificationPrefs });
+  }
+  for (const c of real.clients) {
+    upsert(db.orgs, c);
+    for (const j of db.jobs) if (j.organisation.id === c.id) j.organisation = { id: c.id, name: c.name };
+  }
+  const known = new Set(db.audit.map((a) => a.id));
+  db.audit = [...real.log.filter((l) => !known.has(l.id)), ...db.audit].sort((a, b) => b.at.localeCompare(a.at));
+  sessionStorage.setItem(SESSION_KEY, real.me);
+  return { user: toMe(db, me(db)) };
 });
 on("POST", "/auth/logout", () => {
   sessionStorage.removeItem(SESSION_KEY);
@@ -833,17 +854,6 @@ on("POST", "/organisations", ({ db, body }) => {
   audit(db, u, `invited ${c.name}`, o.id);
   return toClients(db, [o])[0];
 });
-/** How each change reads in the history. Long texts aren't repeated there. */
-const CLIENT_FIELDS: Record<string, { name: string; show?: (v: string) => string }> = {
-  name: { name: "name", show: String },
-  type: { name: "type of business", show: (v) => v.replaceAll("_", " ") },
-  country: { name: "country", show: String },
-  mainService: { name: "main service", show: (v) => SERVICE_LABEL[v as keyof typeof SERVICE_LABEL] },
-  engagementModel: { name: "engagement", show: (v) => v.replaceAll("_", " ") },
-  standardTurnaround: { name: "standard turnaround", show: String },
-  fileSpecs: { name: "file specifications" },
-  whiteLabelNotes: { name: "white-label notes" },
-};
 on("PATCH", "/organisations/:id", ({ db, params, body }) => {
   const u = me(db);
   need(u, "clients.manage");
@@ -855,17 +865,11 @@ on("PATCH", "/organisations/:id", ({ db, params, body }) => {
   }
   const o = activeOrg(db, params.id!);
   if (details.name) uniqueName(db, details.name, o.id);
-  const flat = () => ({ name: o.name, type: o.type, country: o.country, mainService: o.mainService, ...o.agreement }) as Record<string, string | number | undefined>;
-  const before = flat();
+  const before = structuredClone(o);
   Object.assign(o, details);
   o.agreement = { ...o.agreement, ...agreement };
   if (o.name !== before.name) for (const j of db.jobs) if (j.organisation.id === o.id) j.organisation = { id: o.id, name: o.name };
-  for (const [k, v] of Object.entries(flat())) {
-    const old = before[k];
-    if ((v ?? "") === (old ?? "")) continue;
-    const { name, show } = CLIENT_FIELDS[k]!;
-    audit(db, u, show ? `changed the ${name} from ${old ? show(String(old)) : "nothing"} to ${v ? show(String(v)) : "nothing"}` : `changed the ${name}`, o.id);
-  }
+  for (const text of clientChanges(before, o)) audit(db, u, text, o.id);
   if (archived) {
     const n = openNow(db).filter((j) => j.organisation.id === o.id).length;
     if (n) throw new HttpError(409, "open_jobs", `Finish or cancel the ${n === 1 ? "open job" : `${n} open jobs`} first.`);
@@ -1034,14 +1038,15 @@ on("GET", "/log", ({ db, query }) => {
 
 // ---------------------------------------------------------------- entry
 /** Handle one request against the demo DB. Mutations persist only if the handler succeeds. */
-export function handle(method: string, url: string, body: unknown): unknown {
+/** `dryRun` checks whether a change would be allowed, without keeping it. */
+export function handle(method: string, url: string, body: unknown, dryRun = false): unknown {
   const [path, qs] = url.split("?");
   const db = loadDb();
   for (const [m, re, h] of routes) {
     const match = m === method && re.exec(path!);
     if (!match) continue;
     const result = h({ db, params: match.groups ?? {}, query: new URLSearchParams(qs), body });
-    if (method !== "GET") saveDb(db);
+    if (method !== "GET" && !dryRun) saveDb(db);
     const viewer = db.users.find((x) => x.id === sessionStorage.getItem(SESSION_KEY));
     return viewer && !isStaff(viewer) ? asStudio(result) : result;
   }

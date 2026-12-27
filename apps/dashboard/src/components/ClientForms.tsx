@@ -1,6 +1,7 @@
 import type { Agreement, ClientRecord, EngagementModel, NewClient, OrganisationType, ServiceCategory } from "@viora/contracts";
 import type { FormEvent, ReactNode } from "react";
 import { useAddClient, useInviteContact, useNewClientDefaults, usePatchClient } from "../api.ts";
+import { inviteNote } from "../lib/google.ts";
 import { SERVICES } from "./AssignFields.tsx";
 import { ENGAGEMENT, ORG_TYPE } from "./OrgDetails.tsx";
 import { Button } from "./ui/Button.tsx";
@@ -78,7 +79,7 @@ export function AddClient({ close, onAdded }: { close: () => void; onAdded: (c: 
         <TextField label="Main contact" name="contactName" required maxLength={100} />
         <TextField label="Contact's email" name="email" type="email" required />
       </div>
-      <p className="text-xs text-muted">The contact is invited to sign in. You can invite more people later.</p>
+      <p className="text-xs text-muted">The contact is invited to sign in. You can invite more people later. {inviteNote()}</p>
     </DialogForm>
   );
 }
@@ -110,6 +111,7 @@ export function InviteContact({ c, close }: { c: ClientRecord; close: () => void
     <DialogForm onSave={(fd) => invite.mutate({ name: text(fd, "name"), email: text(fd, "email") }, { onSuccess: close })} save="Send invite" busy={invite.isPending} error={invite.error} close={close}>
       <TextField label="Name" name="name" required maxLength={100} />
       <TextField label="Email" name="email" type="email" required />
+      <p className="text-small text-muted">{inviteNote()}</p>
     </DialogForm>
   );
 }

@@ -7,18 +7,23 @@
   "scripts": {
     "dev": "node --watch --env-file=../../.env src/server.ts",
     "start": "node src/server.ts",
+    "migrate": "node --env-file=../../.env src/migrate.ts",
     "check:services": "node --env-file=../../.env src/check-services.ts",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
     "@hono/node-server": "^2.2.0",
-    "hono": "^5.0.6"
+    "@viora/contracts": "workspace:*",
+    "better-auth": "^1.7.32",
+    "hono": "^5.0.6",
+    "pg": "^8.23.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@types/node": "^24.0.0",
     "@types/pg": "^8.23.1",
     "aws4fetch": "^1.0.20",
-    "pg": "^8.23.1",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "zod": "^4.6.7"
   }
 }

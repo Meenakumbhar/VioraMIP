@@ -2,7 +2,7 @@
 import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
 import { createRootRouteWithContext, createRoute, createRouter, lazyRouteComponent, Link, Outlet, redirect } from "@tanstack/react-router";
 import { can, JobView, LogFilter, ReportFilter, ReportSet, type JobStatus, type Me, type Permission } from "@viora/contracts";
-import { sessionQuery, type JobsFilter } from "./api.ts";
+import { finishGoogle, sessionQuery, type JobsFilter } from "./api.ts";
 import { Shell } from "./components/Shell.tsx";
 import { AppError } from "./components/ui/States.tsx";
 
@@ -28,7 +28,9 @@ const allow = (action: Permission) => async ({ context }: { context: Ctx }) => {
 const login = createRoute({
   getParentRoute: () => root,
   path: "/login",
-  beforeLoad: async ({ context }) => {
+  validateSearch: (s: Record<string, unknown>): { google?: true; error?: string } => ({ ...(s.google ? { google: true } : {}), ...text(s, "error") }),
+  beforeLoad: async ({ context, search }) => {
+    if (search.google) throw (await finishGoogle(context.queryClient)) ? redirect({ to: "/" }) : redirect({ to: "/login", search: { error: "unfinished" } });
     if (await me(context)) throw redirect({ to: "/" });
   },
   component: lazyRouteComponent(() => import("./pages/Login.tsx")),

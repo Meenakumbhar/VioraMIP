@@ -3,8 +3,9 @@
  * so swapping the mock API for the real backend changes nothing here.
  */
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import type { ActivityEvent, ClientOverview, ClientPatch, ClientRecord, Contact, ContactPatch, DesignerChoice, FileRef, HistoryEvent, Invite, Job, JobPatch, JobStatus, JobSummary, JobView, LogEntry, LogFilter, ManagerOverview, Me, Message, NewClient, NewClientDefaults, NewClientJob, NewJobRequest, Notification, Organisation, Proof, ProofCheckRequest, ProofComment, Report, ReportFilter, ReportSet, StaffOverview, TeamInvite, TeamPatch, TeamRecord, SettingsPatch, StudioSettings } from "@viora/contracts";
-import { http, setCsrfToken, uploadFile } from "./lib/http.ts";
+import type { ActivityEvent, ClientOverview, ClientPatch, ClientRecord, ContactPatch, DesignerChoice, FileRef, HistoryEvent, Invite, Job, JobPatch, JobStatus, JobSummary, JobView, LogEntry, LogFilter, ManagerOverview, Me, Message, NewClient, NewClientDefaults, NewClientJob, NewJobRequest, Notification, Organisation, Proof, ProofCheckRequest, ProofComment, Report, ReportFilter, ReportSet, StaffOverview, TeamInvite, TeamPatch, TeamRecord, SettingsPatch, StudioSettings } from "@viora/contracts";
+import { changeReal, directory, endGoogle, isDemo, realMe, setRealMe } from "./lib/google.ts";
+import { ApiError, http, MOCKING, setCsrfToken, uploadFile } from "./lib/http.ts";
 
 type Page<T> = { items: T[]; nextCursor: string | null };
 export type FileWithJob = FileRef & { job: JobSummary };
@@ -14,6 +15,8 @@ export const sessionQuery = {
   queryKey: ["session"],
   queryFn: async () => {
     try {
+      // Checked on every page load, so someone who lost access is signed out here too
+      if (MOCKING && realMe() && !(await syncReal().catch(() => true))) return null;
       const s = await http<{ user: Me; csrfToken: string }>("GET", "/auth/session");
       setCsrfToken(s.csrfToken);
       return s.user;
@@ -28,6 +31,7 @@ export const useMe = () => useQuery(sessionQuery).data!;
 export function useLogin() {
   const qc = useQueryClient();
   return useMutation({
+    onMutate: () => setRealMe(null),
     mutationFn: (v: { email: string; password: string }) => http<{ user: Me }>("POST", "/auth/login", v),
     onSuccess: (r) => {
       qc.clear();
@@ -35,13 +39,30 @@ export function useLogin() {
     },
   });
 }
+/** Loads the real people and clients from the API. False when nobody is signed in there. */
+async function syncReal() {
+  const d = await directory();
+  if (d) await http("POST", "/auth/google", d);
+  else if (realMe()) await http("POST", "/auth/logout");
+  setRealMe(d?.me ?? null);
+  return !!d;
+}
+/** Back from Google. */
+export async function finishGoogle(qc: QueryClient) {
+  const ok = await syncReal().catch(() => false);
+  qc.clear();
+  return ok;
+}
 export async function logout(qc: QueryClient) {
+  if (realMe()) await endGoogle();
+  setRealMe(null);
   await http("POST", "/auth/logout");
   qc.clear();
   qc.setQueryData(["session"], null);
 }
 export async function resetDemo(qc: QueryClient) {
   await http("POST", "/demo/reset");
+  if (realMe()) await syncReal(); // the real people and clients come back
   await qc.invalidateQueries();
 }
 
@@ -90,7 +111,29 @@ export const useWholeLog = () => useMutation({ mutationFn: log });
 // ---------------------------------------------------------------- writes (each refreshes everything it could affect)
 function useAct<V, R>(fn: (v: V) => Promise<R>) {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: fn, onSuccess: () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "session" }) });
+  return useMutation({ mutationFn: fn, onSettled: () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "session" }) });
+}
+/**
+ * A change to the team or to clients. For someone who really signed in it goes to the API, which checks it, saves it and
+ * sends the invitation. Made-up people and clients, and demo sign-ins, never leave the browser.
+ */
+async function people<T>(method: "POST" | "PATCH", path: string, body: object): Promise<T> {
+  const [, area, id] = path.split("/");
+  const me = realMe();
+  if (!MOCKING || !me) return http<T>(method, path, body);
+  if (id && isDemo(id)) {
+    if (method === "POST") throw new ApiError(409, "demo_client", "This is a made-up demo client, so nobody real can be invited to it. Add your client first, under Clients.");
+    return http<T>(method, path, body);
+  }
+  // The demo jobs may still object, for example when someone's open jobs need a new designer
+  if (method === "PATCH") await http(method, path, body, true).catch((e) => { if (["handover_required", "open_jobs"].includes(e.code)) throw e; });
+  const saved = await changeReal(method, path, body);
+  await syncReal();
+  if (area === "team" && method === "PATCH" && id !== me) await http(method, path, { ...body, resendInvite: undefined }); // hands over their demo jobs
+  if (!saved.emailed) throw new ApiError(502, "email_failed", "Saved, but the invitation email couldn't be sent. Close this, then use Resend invite in a few minutes.");
+  if (saved.id === me) return undefined as T;
+  if (area === "team") return (await http<{ items: TeamRecord[] }>("GET", "/team")).items.find((p) => p.id === saved.id) as T;
+  return (await http<ClientRecord>("GET", `/organisations/${id ?? saved.id}`)) as T;
 }
 export const useCreateJob = () => useAct((v: NewJobRequest) => http<Job>("POST", "/jobs", v));
 export const usePatchJob = (id: string) => useAct((v: JobPatch) => http<Job>("PATCH", `/jobs/${id}`, v));
@@ -108,13 +151,13 @@ export const useDecision = (proofId: string) => useAct((v: { decision: "approve"
 export const useCheckProof = (proofId: string) => useAct((v: ProofCheckRequest) => http<Job>("POST", `/proofs/${proofId}/check`, v));
 export const usePostMessage = (jobId: string) => useAct((body: string) => http<Message>("POST", `/jobs/${jobId}/messages`, { body }));
 export const useMarkRead = () => useAct((v: { ids: string[] } | { all: true }) => http("POST", "/notifications/read", v));
-export const useAddClient = () => useAct((v: NewClient) => http<ClientRecord>("POST", "/organisations", v));
-export const usePatchClient = (id: string) => useAct((v: ClientPatch) => http<ClientRecord>("PATCH", `/organisations/${id}`, v));
+export const useAddClient = () => useAct((v: NewClient) => people<ClientRecord>("POST", "/organisations", v));
+export const usePatchClient = (id: string) => useAct((v: ClientPatch) => people<ClientRecord>("PATCH", `/organisations/${id}`, v));
 export const useCreateClientJob = () => useAct(({ org, ...v }: NewClientJob & { org: string }) => http<Job>("POST", `/organisations/${org}/jobs`, v));
-export const useInviteContact = (orgId: string) => useAct((v: Invite) => http<Contact>("POST", `/organisations/${orgId}/invites`, v));
-export const usePatchContact = (orgId: string) => useAct(({ id, ...v }: ContactPatch & { id: string }) => http<Contact>("PATCH", `/organisations/${orgId}/contacts/${id}`, v));
-export const useInviteTeam = () => useAct((v: TeamInvite) => http<TeamRecord>("POST", "/team/invites", v));
-export const usePatchTeam = () => useAct(({ id, ...v }: TeamPatch & { id: string }) => http<TeamRecord>("PATCH", `/team/${id}`, v));
+export const useInviteContact = (orgId: string) => useAct((v: Invite) => people<unknown>("POST", `/organisations/${orgId}/invites`, v));
+export const usePatchContact = (orgId: string) => useAct(({ id, ...v }: ContactPatch & { id: string }) => people<unknown>("PATCH", `/organisations/${orgId}/contacts/${id}`, v));
+export const useInviteTeam = () => useAct((v: TeamInvite) => people<TeamRecord>("POST", "/team/invites", v));
+export const usePatchTeam = () => useAct(({ id, ...v }: TeamPatch & { id: string }) => people<TeamRecord>("PATCH", `/team/${id}`, v));
 /** Refreshes the session too, because it carries the upload limit. */
 export function usePatchSettings() {
   const qc = useQueryClient();

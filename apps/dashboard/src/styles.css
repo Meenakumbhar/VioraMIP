@@ -8,3 +8,52 @@ body {
   background: var(--color-offwhite);
   color: var(--color-charcoal);
 }
+
+/* ---- Sign-in page: soft gradient, two logo-leaf shapes and a drawing that plays once ---- */
+.login-art {
+  background:
+    radial-gradient(70% 60% at 100% 0%, rgb(94 42 132 / 0.24), transparent 75%),
+    radial-gradient(80% 65% at 100% 100%, rgb(228 168 92 / 0.38), transparent 75%),
+    radial-gradient(70% 60% at 0% 100%, rgb(52 120 200 / 0.2), transparent 75%),
+    radial-gradient(60% 50% at 75% 50%, rgb(224 133 106 / 0.16), transparent 80%),
+    #fbfbfe;
+}
+.login-leaf {
+  position: absolute;
+  aspect-ratio: 1;
+  border-radius: 50% 0;
+  rotate: -20deg;
+  animation: leaf-in 1.4s var(--ease-out) both;
+}
+@keyframes leaf-in { from { opacity: 0; transform: translate(12%, 12%) rotate(14deg); } }
+
+.login-doodle .draw { stroke-dasharray: 1; animation: draw linear both; }
+.login-doodle .blue { stroke: var(--color-blue); }
+.login-doodle .coral { stroke: var(--color-coral-deep); }
+.login-doodle .white { stroke: #fff; stroke-width: 6; }
+.login-doodle .soft { stroke-opacity: 0.45; }
+.login-doodle .pop { transform-box: fill-box; transform-origin: center; animation: pop 350ms var(--ease-out) both; }
+.login-doodle .pencil { animation: sketch 4.4s var(--ease-in-out) both; }
+/* The round line cap would show as a dot before drawing starts, so the line is hidden until then */
+@keyframes draw { from { stroke-dashoffset: 1; opacity: 0; } 1% { opacity: 1; } to { stroke-dashoffset: 0; } }
+@keyframes pop { from { opacity: 0; transform: scale(0.6); } }
+@keyframes sketch {
+  0% { transform: translate(62px, 43px); }
+  7% { transform: translate(208px, 40px); }
+  14% { transform: translate(243px, 279px); }
+  22% { transform: translate(62px, 280px); }
+  26% { transform: translate(82px, 74px); }
+  36% { transform: translate(176px, 71px); }
+  41% { transform: translate(226px, 92px); }
+  46% { transform: translate(153px, 177px); }
+  52% { transform: translate(140px, 130px); }
+  60% { transform: translate(224px, 146px); }
+  70% { transform: translate(152px, 254px); }
+  90% { transform: translate(206px, 265px); }
+  92% { transform: translate(218px, 279px); }
+  100% { transform: translate(245px, 243px); }
+}
+.login-doodle .pencil { transform: translate(245px, 243px); }
+@media (prefers-reduced-motion: reduce) {
+  .login-doodle .draw { animation: none; stroke-dasharray: none; }
+}

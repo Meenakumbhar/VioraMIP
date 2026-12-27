@@ -7,7 +7,7 @@ Two apps, each on its own hostname:
 | `apps/site` | vioramemoriesinprints.com | Astro (static, zero JS by default) | yes |
 | `apps/dashboard` | dashboard.vioramemoriesinprints.com | React + Vite (mock data for now) | **no** |
 
-`apps/api` is the backend for the dashboard (Hono, hosted on Render). So far it only answers a health check; the dashboard still uses demo data.
+`apps/api` is the backend for the dashboard (Hono, hosted on Render). So far it handles **Sign in with Google** against the Neon database. Jobs, clients and files in the dashboard are still demo data.
 
 Shared code lives in `packages/` (`tokens` = design system CSS, `contracts` = zod schemas). The public site never imports dashboard code; lint and `pnpm check:isolation` enforce it. Full plan: [docs/blueprint](docs/blueprint).
 
@@ -19,7 +19,8 @@ Requires Node ≥ 24.22 and pnpm 12.
 pnpm install
 pnpm dev:site          # http://localhost:4321
 pnpm dev:dashboard     # http://localhost:5173
-pnpm --filter @viora/api dev             # http://localhost:8787/api/v1/health (needs .env)
+pnpm dev:api           # http://localhost:8787, needed for Sign in with Google (needs .env)
+pnpm --filter @viora/api migrate         # creates missing tables in Neon, never deletes
 pnpm --filter @viora/api check:services  # checks the keys in .env, read-only
 ```
 
@@ -73,4 +74,6 @@ Web Service, Node, region Ohio (same as the Neon database), root directory blank
 | Build Command | `pnpm install --frozen-lockfile --filter @viora/api...` |
 | Start Command | `pnpm --filter @viora/api start` |
 | Health Check Path | `/api/v1/health` |
-| Environment | `NODE_VERSION` = `24.22.3` |
+| Environment | `NODE_VERSION` = `24.22.3`, plus `DATABASE_URL`, `APP_URL` (the dashboard's address), `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `OWNER_EMAILS`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL` |
+
+`OWNER_EMAILS` is a comma-separated list. Those people become owners when they first sign in with Google; everyone else is refused unless they were invited. For someone signed in with Google, the team and clients are real (Neon) and invitations are emailed through Resend; jobs, files and messages are still demo data in the browser.

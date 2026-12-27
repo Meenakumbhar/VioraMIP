@@ -1,0 +1,26 @@
+/** The real database and sign-in, from the environment. Imported only by programs that need them, never by tests. */
+import pg from "pg";
+import { createAuth } from "./auth.ts";
+import { resend } from "./mail.ts";
+
+function env(name: string) {
+  const v = process.env[name];
+  if (!v) throw new Error(`${name} is missing. Add it to .env, or to the host's settings.`);
+  return v;
+}
+
+export const pool = new pg.Pool({ connectionString: env("DATABASE_URL"), max: 5 });
+// Neon closes idle connections when it sleeps. Without this, that would stop the whole server.
+pool.on("error", (e) => console.warn(`Database connection closed: ${(e as { code?: string }).code ?? e.name}`));
+
+export const auth = createAuth({
+  database: pool,
+  baseURL: env("APP_URL"),
+  secret: env("BETTER_AUTH_SECRET"),
+  google: { clientId: env("GOOGLE_CLIENT_ID"), clientSecret: env("GOOGLE_CLIENT_SECRET"), prompt: "select_account" },
+  ownerEmails: process.env.OWNER_EMAILS ?? "",
+  clientOpen: async (id) => (await pool.query(`select 1 from clients where id = $1 and "archivedAt" is null`, [id])).rows.length > 0,
+});
+export const appURL = new URL(env("APP_URL")).origin;
+export const send = resend(env("RESEND_API_KEY"), env("RESEND_FROM_EMAIL"));
+if (!process.env.OWNER_EMAILS) console.warn("OWNER_EMAILS is empty, so nobody new can sign in.");

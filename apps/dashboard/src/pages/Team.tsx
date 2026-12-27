@@ -1,4 +1,5 @@
 import { can, type Role, type TeamInvite, type TeamPatch, type TeamRecord } from "@viora/contracts";
+import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useInviteTeam, useMe, usePatchTeam, useTeam } from "../api.ts";
 import { DialogForm } from "../components/ClientForms.tsx";
@@ -10,7 +11,7 @@ import { Avatar, Panel } from "../components/ui/Panel.tsx";
 import { Empty, ErrorState, FormError, Loading, PageHeader } from "../components/ui/States.tsx";
 import { Tag, ViewButtons } from "../components/ui/Views.tsx";
 import { describeLoad, WorkBars, WorkLink } from "../components/WorkBars.tsx";
-import { MOCKING } from "../lib/http.ts";
+import { inviteNote, sendsEmail } from "../lib/google.ts";
 import { fmtDate, plural } from "../lib/format.ts";
 
 type TeamRole = TeamInvite["role"];
@@ -61,7 +62,7 @@ export default function Team() {
       <FormError error={patch.error} />
       {patch.isSuccess && (
         <p role="status" className="mb-4 text-small font-semibold text-success">
-          Invite sent again to {patch.data.name}.{MOCKING && " (The demo doesn't send real emails.)"}
+          Invite sent again to {patch.data.name}.{!sendsEmail() && " (The demo doesn't send real emails.)"}
         </p>
       )}
       <div className="grid items-start gap-5 lg:grid-cols-3">
@@ -150,6 +151,14 @@ function InvitePerson({ seniors, close }: { seniors: boolean; close: () => void 
       <TextField label="Name" name="name" required maxLength={100} />
       <TextField label="Email" name="email" type="email" required />
       <SelectField label="Role" name="role" {...(seniors ? {} : { hint: "Only an owner can add admins and owners." })} options={ROLES.filter((r) => seniors || !senior(r.value))} />
+      <p className="text-small text-muted">{inviteNote()}</p>
+      <p className="rounded-md bg-blue-50 p-3 text-small">
+        Inviting a client? Go to{" "}
+        <Link to="/clients" className="font-semibold text-navy underline">
+          Clients
+        </Link>
+        , open the client, then choose Contacts and Invite.
+      </p>
     </DialogForm>
   );
 }

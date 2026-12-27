@@ -47,6 +47,50 @@ test("dashboard login", async ({ page }) => {
   await scan(page, "/login");
 });
 
+test("sign in with Google: only where the API answers, refused, then let in, then out", async ({ page }) => {
+  await page.goto(DASH + "/login");
+  const button = page.getByRole("button", { name: "Sign in with Google" });
+  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+  await expect(button).toHaveCount(0);
+
+  let signedOut = false;
+  await page.route("**/api/auth/ok", (r) => r.fulfill({ json: { ok: true } }));
+  await page.route("**/api/auth/sign-out", (r) => ((signedOut = true), r.fulfill({ json: { success: true } })));
+  const person = (id: string, name: string, role: string, more = {}) => ({ id, name, email: `${id}@owner.test`, role, active: true, ...more });
+  const real = { me: "real1", people: [person("real1", "Rowan Test", "owner")], clients: [], log: [] };
+  await page.route("**/api/v1/directory", (r) => r.fulfill({ json: real }));
+  await page.route("**/api/v1/team/invites", (r) => {
+    const { name, role } = r.request().postDataJSON();
+    real.people.push(person("real2", name, role, { invitedAt: new Date().toISOString() }));
+    return r.fulfill({ status: 201, json: { id: "real2", emailed: false } });
+  });
+  await page.route("**/api/auth/sign-in/social", (r) => r.fulfill({ json: { url: DASH + "/login?google=1", redirect: true } }));
+  await page.goto(DASH + "/login?error=not_invited");
+  await expect(page.getByRole("alert")).toContainText("hasn't been invited");
+  await scan(page, "/login with Google");
+  await button.click();
+  await page.waitForURL(DASH + "/");
+  await expect(page.getByText("still demo data")).toBeVisible();
+
+  // An invite goes to the API, and the person is kept when their email fails
+  await page.goto(DASH + "/team");
+  await page.getByRole("button", { name: "Invite" }).first().click();
+  const box = page.getByRole("dialog");
+  await expect(box.getByText("Inviting a client?")).toBeVisible();
+  await box.getByLabel(/^Name/).fill("Robin Real");
+  await box.getByLabel(/^Email/).fill("real2@owner.test");
+  await box.getByLabel(/^Role/).selectOption("designer");
+  await scan(page, "invite a person");
+  await box.getByRole("button", { name: "Send invite" }).click();
+  await expect(box.getByRole("alert")).toContainText("couldn't be sent");
+  await box.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("button", { name: "Resend the invite to Robin Real" })).toBeVisible();
+  await page.getByText("Rowan Test").first().click();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.waitForURL(/\/login/);
+  expect(signedOut).toBe(true);
+});
+
 // Small groups: each test has 30 seconds, and a scan of a busy page takes a few.
 const pages = (name: string, paths: string[]) =>
   test(`dashboard as ${name}: ${paths.join(" ")}`, async ({ page }) => {

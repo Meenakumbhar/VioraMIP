@@ -3,6 +3,7 @@ import pg from "pg";
 import { createAuth } from "./auth.ts";
 import { upstash } from "./limit.ts";
 import { resend } from "./mail.ts";
+import { cloudRun } from "./previews.ts";
 import { r2 } from "./storage.ts";
 
 function env(name: string) {
@@ -29,4 +30,6 @@ export const limit = upstash(env("UPSTASH_REDIS_REST_URL"), env("UPSTASH_REDIS_R
 export const studioEmail = env("STUDIO_ENQUIRIES_EMAIL");
 export const storage = process.env.R2_BUCKET ? r2(env("R2_ACCOUNT_ID"), env("R2_BUCKET"), env("R2_ACCESS_KEY_ID"), env("R2_SECRET_ACCESS_KEY")) : undefined;
 if (!storage) console.warn("R2_BUCKET is empty, so files can't be uploaded.");
+export const draw = process.env.PREVIEW_URL ? cloudRun(env("PREVIEW_URL"), env("PREVIEW_SECRET")) : undefined;
+if (!draw) console.warn("PREVIEW_URL is empty, so proofs have no page pictures.");
 if (!process.env.OWNER_EMAILS) console.warn("OWNER_EMAILS is empty, so nobody new can sign in.");

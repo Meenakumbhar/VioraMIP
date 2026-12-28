@@ -10,6 +10,7 @@ import type { Pool, PoolClient } from "pg";
 import type { Auth } from "./auth.ts";
 import { Refused } from "./http.ts";
 import { inviteMail, type Send } from "./mail.ts";
+import type { Draw } from "./previews.ts";
 import type { Storage } from "./storage.ts";
 
 type Sql = Pick<PoolClient, "query">;
@@ -70,11 +71,14 @@ const toOrg = ({ createdAt, archivedAt, ...o }: Row) => ({ ...o, createdAt: iso(
 const PART = 16 * 1024 ** 2;
 /** An upload and the file it becomes share the part after "_", so the file never moves. */
 const keyOf = (id: string) => `files/${id.slice(id.indexOf("_") + 1)}`;
-const keysOf = (db: Db) => new Set([...db.files, ...db.uploads].map((x) => keyOf(x.id)));
+/** The folder of a proof's page pictures. */
+const folderOf = (fileId: string) => `${keyOf(fileId).replace("files/", "pages/")}/`;
+const keysOf = (db: Db) => new Set([...[...db.files, ...db.uploads].map((x) => keyOf(x.id)), ...db.files.filter((f) => f.kind === "proof").map((f) => folderOf(f.id))]);
+const MAX_PAGES = 400;
 const isProofType = (start: string) => /^(%PDF-|\x89PNG|\xff\xd8\xff)/.test(start);
 
-export function studio({ pool, auth, send, appURL, storage }: { pool: Pool; auth: Auth; send: Send; appURL: string; storage: Storage | undefined }) {
-  configure({ uploads: !!storage });
+export function studio({ pool, auth, send, appURL, storage, draw }: { pool: Pool; auth: Auth; send: Send; appURL: string; storage: Storage | undefined; draw: Draw | undefined }) {
+  configure({ uploads: !!storage, pictures: !!storage && !!draw });
   const app = new Hono();
   /**
    * ponytail: every job is held in memory and read again only after a change. Good for a few thousand jobs on one server.
@@ -167,17 +171,68 @@ export function studio({ pool, auth, send, appURL, storage }: { pool: Pool; auth
   /** Deletes from storage what the database no longer has. Whatever fails stays on the list for the next time. */
   async function clean(storage: Storage) {
     try {
-      const { rows } = await pool.query("select key from removals limit 100");
-      await Promise.all(
-        rows.map(async ({ key }) => {
-          await storage.remove(key);
-          await pool.query("delete from removals where key = $1", [key]);
-        }),
-      );
+      for (let more = true; more; ) {
+        const { rows } = await pool.query("select key from removals limit 20");
+        await Promise.all(
+          rows.map(async ({ key }) => {
+            await storage.remove(key);
+            await pool.query("delete from removals where key = $1", [key]);
+          }),
+        );
+        more = rows.length === 20;
+      }
     } catch (e) {
       console.error("Deleting files failed:", e instanceof Error ? e.message : e);
     }
   }
+  const drawing = new Set<string>();
+  /** Makes the page pictures of one proof. Nobody waits for it: the screen asks again until they are there. */
+  async function picture(storage: Storage, draw: Draw, p: Db["proofs"][number]) {
+    if (drawing.has(p.id)) return;
+    drawing.add(p.id);
+    const folder = folderOf(p.fileId);
+    try {
+      let done: Awaited<ReturnType<Draw>> | undefined;
+      for (let tries = 1; !done && tries <= 3; tries++) {
+        if (tries > 1) await new Promise((r) => setTimeout(r, 5_000 * tries));
+        try {
+          done = await draw({ source: await storage.link(keyOf(p.fileId), "proof"), pages: await storage.places(folder, MAX_PAGES) });
+        } catch (e) {
+          console.error("Page pictures failed:", e instanceof Error ? e.message : e);
+        }
+      }
+      const kept = await change("", false, (db) => {
+        const now = db.proofs.find((x) => x.id === p.id);
+        if (!now || !db.files.some((f) => f.id === p.fileId)) return false;
+        if (done && "sizes" in done) {
+          Object.assign(now, { pictures: done.sizes, pageCount: done.sizes.length });
+          delete now.preview;
+        } else now.preview = { status: "failed", ...(done ? { why: done.bad } : {}) };
+        return true;
+      });
+      if (!kept.result) await storage.remove(folder); // the job was closed in the meantime
+    } catch (e) {
+      console.error("Saving page pictures failed:", e instanceof Error ? e.message : e);
+    } finally {
+      drawing.delete(p.id);
+    }
+  }
+  /** Also picks up what a restart interrupted. */
+  function drawWaiting(db: Db) {
+    if (storage && draw) for (const p of db.proofs) if (p.preview?.status === "making" && db.files.some((f) => f.id === p.fileId)) void picture(storage, draw, p);
+  }
+  /** Turns the names of page pictures into links. Only in these two fields, which nobody can type into. */
+  async function link(storage: Storage, v: unknown): Promise<void> {
+    if (!v || typeof v !== "object") return;
+    const o = v as Record<string, unknown>;
+    await Promise.all(
+      Object.entries(o).map(async ([k, x]) => {
+        if ((k === "thumbUrl" || k === "previewUrl") && typeof x === "string" && x.startsWith("pages/")) o[k] = await storage.picture(x);
+        else await link(storage, x);
+      }),
+    );
+  }
+
   /** The browser says every part was sent. Believe storage, not the browser. */
   async function stored(storage: Storage, viewer: string, id: string, multipart: unknown) {
     const mine = (db: Db) => {
@@ -215,12 +270,16 @@ export function studio({ pool, auth, send, appURL, storage }: { pool: Pool; auth
     const { pathname, search, searchParams } = new URL(c.req.url);
     const path = pathname.slice("/api/v1".length);
     const light = /^\/(auth\/session|me|notifications)(\/|$)/.test(path); // asked for often, and needs no jobs
+    const withPages = /proofs|overview/.test(path);
     const { method } = c.req;
     try {
       if (method === "GET") {
         const tz = path === "/auth/session" && searchParams.get("tz");
         if (tz && isTimeZone(tz)) await pool.query(`update users set "timeZone" = $2 where id = $1 and "timeZone" is null`, [viewer, tz]);
-        const found = run(await load(pool, viewer, light), method, path + search, undefined) as object;
+        const db = await load(pool, viewer, light);
+        const found = run(db, method, path + search, undefined) as object;
+        drawWaiting(db);
+        if (storage && withPages) await link(storage, found);
         const download = /^\/files\/([^/]+)\/download$/.exec(path)?.[1]; // the rules have just allowed it
         if (!download) return c.json(found);
         if (!storage) throw new HttpError(409, "uploads_off", "File storage isn't connected.");
@@ -240,6 +299,8 @@ export function studio({ pool, auth, send, appURL, storage }: { pool: Pool; auth
         return r;
       });
       if (storage && (gone || opens)) await clean(storage);
+      drawWaiting(db);
+      if (storage && withPages) await link(storage, result);
       if (storage && opens) {
         const up = db.uploads.at(-1)!;
         return c.json({ ...(result as object), partSize: PART, ...(await storage.begin(keyOf(up.id), Math.ceil(up.sizeBytes / PART))) });

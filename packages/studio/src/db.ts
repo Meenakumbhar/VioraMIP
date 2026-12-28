@@ -28,7 +28,7 @@ export const movedDue = (from: string, to: string, timeZone: string) => {
 };
 /** Closing a job deletes every proof version for good. Final files and what the client sent stay. */
 export const keptAtClose = (f: DbFile) => f.kind !== "proof";
-export type DbProof = Omit<Proof, "pages" | "file" | "attempt" | "check"> & { fileId: string; attempt: number; check: ProofCheck };
+export type DbProof = Omit<Proof, "pages" | "file" | "attempt" | "check"> & { fileId: string; attempt: number; check: ProofCheck; /** Width and height of each page picture in storage. */ pictures?: [number, number][] };
 export type DbMessage = Omit<Message, "attachments"> & { attachmentIds: string[] };
 export type DbNotification = Notification & { userId: string };
 export interface DbUpload {

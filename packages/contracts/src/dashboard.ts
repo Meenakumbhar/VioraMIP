@@ -157,6 +157,8 @@ export const Proof = z.object({
   file: FileRef.optional(),
   pageCount: z.number().int(),
   pages: z.array(ProofPage),
+  /** Set while there are no page pictures: they are being made, or that failed. `why` is for the studio only. */
+  preview: z.object({ status: z.enum(["making", "failed"]), why: z.string().optional() }).optional(),
   note: z.string().optional(),
   decision: z.object({ value: z.enum(["approved", "changes_requested"]), by: UserSummary, at: z.iso.datetime(), note: z.string().optional(), onBehalf: z.boolean().optional() }).optional(),
   createdAt: z.iso.datetime(),

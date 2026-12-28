@@ -192,7 +192,7 @@ test("real files: a proof goes to storage in parts, and shows without page pictu
   const des = { id: "d1", name: "Dana Reed", role: "designer" };
   const job = { id: "j1", number: "JOB-0001", title: "Spring catalog", status: "in_design", version: 2, organisation: { id: "o1", name: "Reed Press" }, service: { category: "publication_design", name: "Publication design" }, brief: { description: "A 24 page catalog." }, priority: "standard", dueAt: new Date(Date.now() + 5 * 86_400_000).toISOString(), timeZone: "America/New_York", revisions: { used: 0 }, assignee: des, createdAt: at, updatedAt: at, nextAction: { actor: "staff", label: "Upload the first proof" } };
   const file = { id: "fil_1", name: "catalog.pdf", sizeBytes: 25, mimeType: "application/pdf", kind: "proof", uploadedBy: des, uploadedAt: at };
-  const proofs: object[] = [];
+  const proofs: Record<string, unknown>[] = [];
   const parts: Record<string, string> = {};
   let tries = 0;
   let finished: unknown;
@@ -209,10 +209,11 @@ test("real files: a proof goes to storage in parts, and shows without page pictu
     if (path === "/uploads") return json({ uploadId: "upl_1", multipart: "m1", partSize: 10, urls: [1, 2, 3].map((n) => `https://bucket.r2.cloudflarestorage.com/${n}`) });
     if (path === "/uploads/upl_1/stored") return (finished = r.request().postDataJSON()), r.fulfill({ status: 204 });
     if (path === "/jobs/j1/proofs" && r.request().method() === "POST") {
-      proofs.push({ id: "p1", jobId: "j1", version: 1, attempt: 1, check: { status: "waiting" }, pageCount: 1, createdAt: at, file, pages: [] });
+      proofs.push({ id: "p1", jobId: "j1", version: 1, attempt: 1, check: { status: "waiting" }, pageCount: 1, createdAt: at, file, pages: [], preview: { status: "failed", why: "This PDF needs a password." } });
       Object.assign(job, { status: "internal_check", nextAction: { actor: "staff", label: "Choose a proofreader for proof v1" } });
       return json(proofs[0]);
     }
+    if (path === "/proofs/p1/pictures") return (proofs[0]!.preview = { status: "making" }), json(proofs[0]);
     if (path === "/jobs/j1") return json(job);
     if (path === "/jobs/j1/proofs") return json({ items: proofs });
     return json({ items: [], nextCursor: null, unreadCount: 0 });
@@ -227,7 +228,16 @@ test("real files: a proof goes to storage in parts, and shows without page pictu
   await expect(page.getByRole("progressbar", { name: /^Uploading/ })).toHaveCount(0);
   await page.goto(DASH + "/jobs/j1?tab=proof");
   await expect(page.getByRole("button", { name: "Download proof" })).toBeVisible();
+  await expect(page.getByText("This PDF needs a password.")).toBeVisible();
   await scan(page, "a proof without page pictures");
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByText("Preparing the pages.")).toBeVisible();
+  // The pictures are ready: they appear without a reload
+  const url = "https://bucket.r2.cloudflarestorage.com/page.jpg";
+  delete proofs[0]!.preview;
+  Object.assign(proofs[0]!, { pageCount: 2, pages: [1, 2].map((number) => ({ number, thumbUrl: url, previewUrl: url, width: 900, height: 1200 })) });
+  await expect(page.getByAltText("Proof v1, page 1")).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText("1 of 2")).toBeVisible();
 });
 
 // Small groups: each test has 30 seconds, and a scan of a busy page takes a few.

@@ -63,7 +63,7 @@ export const useDesigners = (of: { job: string } | { org: string }) => {
   const path = "job" in of ? `/jobs/${of.job}` : `/organisations/${of.org}`;
   return useQuery({ queryKey: ["designers", path], queryFn: () => http<DesignerChoice>("GET", `${path}/designers`) });
 };
-export const useProofs = (jobId: string) => useQuery({ queryKey: ["job", jobId, "proofs"], queryFn: () => http<{ items: Proof[] }>("GET", `/jobs/${jobId}/proofs`) });
+export const useProofs = (jobId: string) => useQuery({ queryKey: ["job", jobId, "proofs"], queryFn: () => http<{ items: Proof[] }>("GET", `/jobs/${jobId}/proofs`), refetchInterval: (q) => q.state.data?.items.some((p) => p.preview?.status === "making") && 4000 });
 export const useComments = (proofId: string | undefined) => useQuery({ enabled: !!proofId, queryKey: ["proof", proofId, "comments"], queryFn: () => http<{ items: ProofComment[] }>("GET", `/proofs/${proofId}/comments`) });
 export const useJobFiles = (jobId: string) => useQuery({ queryKey: ["job", jobId, "files"], queryFn: () => http<{ items: FileRef[] }>("GET", `/jobs/${jobId}/files`) });
 export const useMessages = (jobId: string) => useQuery({ queryKey: ["job", jobId, "messages"], queryFn: () => http<Page<Message>>("GET", `/jobs/${jobId}/messages`) });
@@ -114,6 +114,7 @@ export const useAddComment = (proofId: string) => useAct((v: { body: string; pag
 export const useResolveComment = () => useAct((v: { id: string; resolved: boolean }) => http("PATCH", `/proof-comments/${v.id}`, { resolved: v.resolved }));
 export const useDecision = (proofId: string) => useAct((v: { decision: "approve" | "request_changes"; note?: string }) => http("POST", `/proofs/${proofId}/decision`, v));
 export const useCheckProof = (proofId: string) => useAct((v: ProofCheckRequest) => http<Job>("POST", `/proofs/${proofId}/check`, v));
+export const useMakePictures = (proofId: string) => useAct(() => http<Proof>("POST", `/proofs/${proofId}/pictures`));
 export const usePostMessage = (jobId: string) => useAct((body: string) => http<Message>("POST", `/jobs/${jobId}/messages`, { body }));
 export const useMarkRead = () => useAct((v: { ids: string[] } | { all: true }) => http("POST", "/notifications/read", v));
 export const useAddClient = () => useAct((v: NewClient) => people<ClientRecord>("POST", "/organisations", v));

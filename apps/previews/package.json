@@ -1,0 +1,14 @@
+{
+  "name": "@viora/previews",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Turns a proof into page pictures. Runs in a container on Google Cloud Run, holds no keys, and has no packages to install.",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "~6.0.3"
+  }
+}

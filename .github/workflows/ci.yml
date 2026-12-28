@@ -31,3 +31,9 @@ jobs:
         run: pnpm lhci
       - name: Accessibility (axe, WCAG 2.2 AA) on every page and dashboard screen
         run: pnpm test:a11y
+  previews:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the picture maker (it draws a sample while building)
+        run: docker build apps/previews

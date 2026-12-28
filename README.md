@@ -7,7 +7,7 @@ Two apps, each on its own hostname:
 | `apps/site` | vioramemoriesinprints.com | Astro (static, zero JS by default) | yes |
 | `apps/dashboard` | dashboard.vioramemoriesinprints.com | React + Vite (mock data for now) | **no** |
 
-`apps/api` is the backend for the dashboard (Hono, hosted on Render). It handles **Sign in with Google**, clients, team, jobs, messages, reports and the activity log in the Neon database. Files go straight from the browser to a private Cloudflare R2 bucket. Page pictures of proofs come next.
+`apps/api` is the backend for the dashboard (Hono, hosted on Render). It handles **Sign in with Google**, clients, team, jobs, messages, reports and the activity log in the Neon database. Files go straight from the browser to a private Cloudflare R2 bucket. `apps/previews` turns each proof into page pictures. It runs in a container on Google Cloud Run, holds no keys, and gets links to one file at a time.
 
 `packages/studio` holds the studio's rules: who may see and do what, how a job moves, what is logged. The API runs them on real data and the demo runs the same ones in the browser. All jobs are kept in the API's memory between changes, so after editing the database by hand, run `update studio set rev = rev + 1`.
 
@@ -78,6 +78,24 @@ Web Service, Node, region Ohio (same as the Neon database), root directory blank
 | Build Command | `pnpm install --frozen-lockfile --filter @viora/api...` |
 | Start Command | `pnpm --filter @viora/api start` |
 | Health Check Path | `/api/v1/health` |
-| Environment | `NODE_VERSION` = `24.22.3`, plus `DATABASE_URL`, `APP_URL` (the dashboard's address), `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `OWNER_EMAILS`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` (the standard one, not read-only), `STUDIO_ENQUIRIES_EMAIL`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`. Without the R2 ones everything works except files. The bucket's CORS policy must allow `PUT` from the dashboard's address |
+| Environment | `NODE_VERSION` = `24.22.3`, plus `DATABASE_URL`, `APP_URL` (the dashboard's address), `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `OWNER_EMAILS`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` (the standard one, not read-only), `STUDIO_ENQUIRIES_EMAIL`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`. Without the R2 ones everything works except files. The bucket's CORS policy must allow `PUT` from the dashboard's address. `PREVIEW_URL` and `PREVIEW_SECRET` connect the picture maker; without them proofs can only be downloaded |
 
 `OWNER_EMAILS` is a comma-separated list. Those people become owners when they first sign in with Google; everyone else is refused unless they were invited. For someone signed in with Google everything is real (Neon), and invitations are emailed through Resend. Run `migrate` before deploying an API that needs new tables.
+
+### Picture maker (Google Cloud Run)
+
+Cloud Run, **Create service**, continuously deploy from this repository, branch `main`.
+
+| Setting | Value |
+|---|---|
+| Build type | Dockerfile, source location `/apps/previews/Dockerfile` |
+| Region | `us-east5` (Columbus, Ohio) |
+| Authentication | Allow public access (the secret below is what guards it) |
+| Billing | Request-based |
+| Scaling | Minimum 0, maximum 3 |
+| Memory and CPU | 4 GiB, 2 CPU |
+| Request timeout | 900 seconds |
+| Requests per instance | 1 |
+| Variable | `PREVIEW_SECRET`: at least 32 random characters, the same as in Render |
+
+Then set `PREVIEW_URL` (the service's address) and `PREVIEW_SECRET` in Render. The container draws a sample while it's built, so a version that can't make pictures never goes live.

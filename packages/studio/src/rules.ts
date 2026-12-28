@@ -25,6 +25,8 @@ export class HttpError extends Error {
 const config = {
   /** False when no file storage is connected. */
   uploads: true,
+  /** Whether real page pictures are made after an upload. The demo draws its own. */
+  pictures: false,
   /** Draws a page of a proof. Without it, proofs have no page pictures. */
   preview: undefined as ((title: string, version: number, page: number, w: number, h: number, booklet: boolean) => string) | undefined,
 };
@@ -171,13 +173,20 @@ function toProof(db: Db, u: DbUser, p: DbProof): Proof {
   const file = db.files.find((f) => f.id === p.fileId);
   const tall = job.service.category === "specialist_stationery";
   const [w, h] = tall ? [700, 990] : [800, 1100];
-  const pages = Array.from({ length: file && config.preview ? p.pageCount : 0 }, (_, i) => {
-    const url = config.preview!(job.title, p.version, i + 1, w, h, tall); // vector demo art, so one image serves both sizes
-    return { number: i + 1, thumbUrl: url, previewUrl: url, width: w, height: h };
-  });
-  const { fileId: _f, check, attempt, ...rest } = p;
+  const name = p.fileId.replace("fil_", "pages/");
+  const pages = !file
+    ? []
+    : p.pictures
+      ? p.pictures.map(([width, height], i) => ({ number: i + 1, thumbUrl: `${name}/${i + 1}s.jpg`, previewUrl: `${name}/${i + 1}.jpg`, width, height })) // the API turns these names into links
+      : Array.from({ length: config.preview ? p.pageCount : 0 }, (_, i) => {
+          const url = config.preview!(job.title, p.version, i + 1, w, h, tall); // vector demo art, so one image serves both sizes
+          return { number: i + 1, thumbUrl: url, previewUrl: url, width: w, height: h };
+        });
+  const { fileId: _f, pictures: _p, check, attempt, preview: saved, ...rest } = p;
+  const missing = file && !pages.length && config.pictures ? (saved ?? { status: "failed" as const }) : undefined; // sent before pictures were connected: offer to make them
+  const preview = missing ? { preview: isStaff(u) ? missing : { status: missing.status } } : {};
   // To a client, a proof begins when it reaches them.
-  return isStaff(u) ? { ...rest, check, attempt, ...(file ? { file } : {}), pages } : { ...rest, createdAt: check.at ?? p.createdAt, ...(file ? { file } : {}), pages };
+  return isStaff(u) ? { ...rest, check, attempt, ...(file ? { file } : {}), pages, ...preview } : { ...rest, createdAt: check.at ?? p.createdAt, ...(file ? { file } : {}), pages, ...preview };
 }
 
 function parse<T>(schema: { safeParse: (v: unknown) => { success: true; data: T } | { success: false; error: { issues: { path: PropertyKey[]; message: string }[] } } }, body: unknown): T {
@@ -648,8 +657,8 @@ on("POST", "/jobs/:id/proofs", ({ db, params, body }) => {
   const earlier = db.proofs.filter((p) => p.jobId === j.id);
   const version = earlier.filter(released).length + 1; // returned proofs don't use up a number the client would miss
   const attempt = earlier.filter((p) => p.version === version).length + 1;
-  const pageCount = !config.preview ? 1 : j.service.category === "publication_design" ? 4 : 2; // ponytail: the real number comes with page pictures (09, step B5)
-  const p: DbProof = { id: id("prf"), jobId: j.id, version, attempt, check: { status: "waiting" }, fileId: f.id, pageCount, createdAt: now(), ...(note ? { note } : {}) };
+  const pageCount = !config.preview ? 1 : j.service.category === "publication_design" ? 4 : 2; // the real number comes with the page pictures
+  const p: DbProof = { id: id("prf"), jobId: j.id, version, attempt, check: { status: "waiting" }, fileId: f.id, pageCount, createdAt: now(), ...(config.pictures ? { preview: { status: "making" } } : {}), ...(note ? { note } : {}) };
   db.proofs.push(p);
   setStatus(db, u, j, "internal_check");
   log(db, u, j, "proof_uploaded", `uploaded proof v${version} for the internal check`, undefined, { internal: true });
@@ -681,6 +690,15 @@ on("POST", "/proofs/:id/check", ({ db, params, body }) => {
   log(db, u, j, "proof_uploaded", `shared proof v${p.version} for review`, `Proof v${p.version} is ready for review`, { note: `${result === "skip" ? "Internal check skipped" : "Passed the internal check"}${note ? `: ${note}` : ""}` });
   if (j.assignee && j.assignee.id !== u.id) notify(db, j.assignee.id, j, "proof_check", `Proof v${p.version} was sent to the client`);
   return toJob(db, u, j);
+});
+/** Try again to make the page pictures. */
+on("POST", "/proofs/:id/pictures", ({ db, params }) => {
+  const u = me(db);
+  if (!can(u.role, "proofs.check")) need(u, "jobs.work"); // anyone in the studio who has the job
+  const { p } = getProof(db, u, params.id!);
+  if (!config.pictures || p.pictures || !db.files.some((f) => f.id === p.fileId)) throw new HttpError(409, "no_pictures", "Page pictures can't be made for this proof.");
+  p.preview = { status: "making" };
+  return toProof(db, u, p);
 });
 on("GET", "/proofs/:id", ({ db, params }) => {
   const u = me(db);

@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { can, type Job, type Proof, type ProofCheckRequest, type ProofComment } from "@viora/contracts";
 import { useState, type FormEvent, type MouseEvent } from "react";
-import { useAddComment, useCheckProof, useComments, useDecision, useMe, useResolveComment } from "../api.ts";
+import { useAddComment, useCheckProof, useComments, useDecision, useMakePictures, useMe, useResolveComment } from "../api.ts";
 import { downloadFile } from "../lib/http.ts";
 import { fmtRelative } from "../lib/format.ts";
 import { Button } from "./ui/Button.tsx";
@@ -56,7 +56,7 @@ export function ProofViewer({ j, proofs, proof: p }: { j: Job; proofs: Proof[]; 
   const checking = p.check?.status === "waiting"; // comments now are for the designer, not the client
   // Comments close with the client's decision, or when the check returns the proof.
   const canComment = checking ? can(me.role, "proofs.check") || can(me.role, "proofs.comment") : !p.decision && p.check?.status !== "returned" && can(me.role, "proofs.comment");
-  const current = p.pages[page - 1]; // none until page pictures are made (09, step B5)
+  const current = p.pages[page - 1]; // none until page pictures are made
   const onPage = list.filter((c) => c.page === page && c.x !== undefined);
 
   function goTo(n: number) {
@@ -154,15 +154,7 @@ export function ProofViewer({ j, proofs, proof: p }: { j: Job; proofs: Proof[]; 
               ))}
             </div>
           ) : !current ? (
-            <div className="mx-auto grid max-w-lg justify-items-center gap-4 rounded-md bg-white p-8 text-center text-small shadow-1">
-              <p className="font-semibold break-all text-navy">{p.file?.name}</p>
-              {me.role === "client" ? <p>This proof can't be shown here yet. Viora will send you the file. Once you've looked at it, comment, approve or ask for changes on this page.</p> : <p>Pages can't be shown here yet. Download the file to look at it, and send it to the client yourself once it has passed the check.</p>}
-              {me.role !== "client" && p.file && (
-                <Button size="sm" variant="secondary" onClick={() => downloadFile(p.file!.id)}>
-                  Download proof
-                </Button>
-              )}
-            </div>
+            <NoPages key={p.id} proof={p} client={me.role === "client"} />
           ) : (
             <div className={`relative mx-auto shadow-1 ${canComment ? "cursor-crosshair" : ""}`} style={{ width: `min(${zoom * 100}%, ${zoom * 44}rem)` }} onClick={place}>
               <img src={current.previewUrl} alt={`Proof v${p.version}, page ${page}`} width={current.width} height={current.height} className="block h-auto w-full bg-white select-none" draggable={false} />
@@ -300,6 +292,39 @@ export function ProofViewer({ j, proofs, proof: p }: { j: Job; proofs: Proof[]; 
       </>
     );
   }
+}
+
+/** In place of the pages, while there are no pictures of them. */
+function NoPages({ proof: p, client }: { proof: Proof; client: boolean }) {
+  const again = useMakePictures(p.id);
+  const making = p.preview?.status === "making";
+  return (
+    <div className="mx-auto grid max-w-lg justify-items-center gap-4 rounded-md bg-white p-8 text-center text-small shadow-1">
+      <p className="font-semibold break-all text-navy">{p.file?.name}</p>
+      <p role="status">
+        {making
+          ? "Preparing the pages. This usually takes a minute or two, and they appear here by themselves."
+          : client
+            ? "This proof can't be shown here right now. Viora will send you the file. Once you've looked at it, comment, approve or ask for changes on this page."
+            : `${p.preview?.why ?? "The pages can't be shown here right now."} You can download the file to look at it.`}
+      </p>
+      {!client && (
+        <div className="flex flex-wrap justify-center gap-3">
+          {p.preview?.status === "failed" && (
+            <Button size="sm" onClick={() => again.mutate(undefined)} loading={again.isPending}>
+              Try again
+            </Button>
+          )}
+          {p.file && (
+            <Button size="sm" variant="secondary" onClick={() => downloadFile(p.file!.id)}>
+              Download proof
+            </Button>
+          )}
+        </div>
+      )}
+      <FormError error={again.error} />
+    </div>
+  );
 }
 
 function ReplyForm({ proofId, parentId, to }: { proofId: string; parentId: string; to: string }) {

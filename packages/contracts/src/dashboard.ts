@@ -156,9 +156,8 @@ export const Proof = z.object({
   /** Gone, with the pages, once the job is closed: only the final files are kept. */
   file: FileRef.optional(),
   pageCount: z.number().int(),
+  /** Empty when the proof was sent without page pictures. */
   pages: z.array(ProofPage),
-  /** Set while there are no page pictures: they are being made, or that failed. `why` is for the studio only. */
-  preview: z.object({ status: z.enum(["making", "failed"]), why: z.string().optional() }).optional(),
   note: z.string().optional(),
   decision: z.object({ value: z.enum(["approved", "changes_requested"]), by: UserSummary, at: z.iso.datetime(), note: z.string().optional(), onBehalf: z.boolean().optional() }).optional(),
   createdAt: z.iso.datetime(),
@@ -461,8 +460,20 @@ export type TeamPatch = z.infer<typeof TeamPatch>;
 export const ApiError = z.object({ error: z.object({ code: z.string(), message: z.string(), fields: z.record(z.string(), z.string()).optional() }) });
 export type ApiError = z.infer<typeof ApiError>;
 
+/**
+ * Programs, scripts, shortcuts and disk images: a print job never needs one, and opening one can harm a computer.
+ * Goes by the name, which is what decides how a computer opens a file. It can't see inside a ZIP.
+ */
+const RISKY_FILE = /\.(exe|com|scr|pif|cpl|dll|msi|msix|msixbundle|msp|appx|appxbundle|appinstaller|application|bat|cmd|ps1|psm1|vbs?|vbe|jse?|mjs|cjs|jsx|jsxbin|wsf|wsh|wsc|sct|hta|msc|chm|reg|inf|scf|lnk|url|library-ms|search-ms|settingcontent-ms|jar|jnlp|py|pyw|sh|command|app|dmg|pkg|apk|deb|rpm|appimage|iso|img|vhdx?)[\s.]*$/i;
+export const isRiskyFile = (name: string) => RISKY_FILE.test(name);
+export const riskyFileMessage = (name: string) => `“${name}” can't be uploaded. Programs, scripts and similar files aren't accepted, to keep everyone's computers safe.`;
+
 /** POST /uploads. The browser then sends the file straight to storage in parts, says so with POST /uploads/:id/stored, and uses the id in the request the file is for. */
-export const NewUpload = z.object({ fileName: z.string().trim().min(1).max(255), mimeType: z.string().max(200).default(""), sizeBytes: z.number().int().positive("This file is empty"), purpose: FileKind, jobId: z.string().optional() });
+/** How many pages a proof can show on screen. */
+export const MAX_PROOF_PAGES = 400;
+export const NewUpload = z.object({ fileName: z.string().trim().min(1).max(255), mimeType: z.string().max(200).default(""), sizeBytes: z.number().int().positive("This file is empty"), purpose: FileKind, jobId: z.string().optional(), /** For a proof: how many page pictures come with it. */ pages: z.number().int().min(1).max(MAX_PROOF_PAGES).optional() });
+/** POST /uploads/:id/stored. `pictures` is the size of each page picture. */
+export const StoredUpload = z.object({ multipart: z.string().max(2048), pictures: z.array(z.tuple([z.number().int().min(1).max(10_000), z.number().int().min(1).max(10_000)])).default([]) });
 export interface OpenUpload {
   uploadId: string;
   /** Storage's own name for the upload. Sent back when every part has arrived. */
@@ -470,6 +481,8 @@ export interface OpenUpload {
   partSize: number;
   /** Where to send each part, in order. */
   urls: string[];
+  /** Where to send each page's picture and thumbnail. */
+  pictures: { full: string; thumb: string }[];
 }
 
 export const Page = <T extends z.ZodType>(item: T) => z.object({ items: z.array(item), nextCursor: z.string().nullable() });

@@ -1,3 +1,5 @@
 packages:
   - apps/*
   - packages/*
+ignoredOptionalDependencies:
+  - "@napi-rs/canvas" # pdfjs-dist needs it only outside a browser

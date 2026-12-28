@@ -5,7 +5,6 @@ import { beforeAll, beforeEach, expect, test } from "vitest";
 import { createApp } from "./app.ts";
 import { createAuth } from "./auth.ts";
 import type { Mail } from "./mail.ts";
-import type { Draw } from "./previews.ts";
 import { migrate } from "./schema.ts";
 import type { Storage } from "./storage.ts";
 
@@ -32,17 +31,12 @@ const storage: Storage = {
   finish: async (key) => (bucket.has(key) ? { size: bucket.get(key)!.length, start: bucket.get(key)!.slice(0, 8) } : null),
   link: async (key, name) => `https://storage.example.test/${key}?${name}`,
   places: async (folder, pages) => Array.from({ length: pages }, (_, i) => ({ full: `${folder}${i + 1}.jpg`, thumb: `${folder}${i + 1}s.jpg` })),
+  count: async (folder) => [...bucket.keys()].filter((k) => k.startsWith(folder)).length,
   picture: async (key) => `https://storage.example.test/${key}`,
   remove: async (key) => {
     if (!storageWorks) throw new Error("down");
     for (const k of bucket.keys()) if (k === key || (key.endsWith("/") && k.startsWith(key))) bucket.delete(k);
   },
-};
-/** Pretend picture maker. Two pages, unless a test says otherwise. */
-let drawn: Draw;
-const twoPages: Draw = async ({ pages }) => {
-  for (const p of pages.slice(0, 2)) bucket.set(p.full, "jpg").set(p.thumb, "jpg");
-  return { sizes: [[1800, 2400], [1800, 2400]] };
 };
 const auth = createAuth({
   database: pool,
@@ -63,7 +57,6 @@ const app = createApp({
   appURL: APP,
   studioEmail: "studio@example.test",
   storage,
-  draw: (order) => drawn(order),
   limit: async (key, max) => (used[key] = (used[key] ?? 0) + 1) <= max,
   send: async (m) => {
     if (!mailWorks) throw new Error("down");
@@ -81,7 +74,6 @@ beforeEach(async () => {
   used = {};
   mailWorks = true;
   storageWorks = true;
-  drawn = twoPages;
   bucket.clear();
 });
 
@@ -261,10 +253,13 @@ async function studioOf4() {
 }
 
 const PDF = "%PDF-1.7 pages";
+/** Proofs come with pictures of two pages, as from a designer's browser. */
 const upload = async (c: string, fileName: string, purpose: string, jobId?: string, bytes = PDF) => {
-  const up = await ok("POST", "/uploads", c, { fileName, mimeType: "application/pdf", sizeBytes: PDF.length, purpose, jobId });
+  const pages = purpose === "proof" ? 2 : undefined;
+  const up = await ok("POST", "/uploads", c, { fileName, mimeType: "application/pdf", sizeBytes: PDF.length, purpose, jobId, pages });
+  for (const p of up.pictures) bucket.set(p.full, "jpg").set(p.thumb, "jpg");
   bucket.set(up.urls[0].split("#")[0], bytes);
-  await ok("POST", `/uploads/${up.uploadId}/stored`, c, { multipart: up.multipart });
+  await ok("POST", `/uploads/${up.uploadId}/stored`, c, { multipart: up.multipart, ...(pages ? { pictures: [[1800, 2400], [1800, 2400]] } : {}) });
   return up.uploadId as string;
 };
 
@@ -289,7 +284,7 @@ test("a job goes from request to closed, and everything about it is saved", asyn
   expect(await code(call("POST", `/api/v1/proofs/${proof.id}/check`, designer, { result: "pass" }))).toBe("forbidden");
   await ok("POST", `/proofs/${proof.id}/check`, proofreader, { result: "pass" });
   expect((await ok("GET", `/jobs/${id}/proofs`, client)).items).toHaveLength(1);
-  await expect.poll(async () => (await ok("GET", `/jobs/${id}/proofs`, client)).items[0].pages).toEqual([1, 2].map((n) => ({ number: n, width: 1800, height: 2400, thumbUrl: expect.stringMatching(new RegExp(`^https://storage\\.example\\.test/pages/[\\w-]+/${n}s\\.jpg$`)), previewUrl: expect.stringMatching(new RegExp(`/${n}\\.jpg$`)) })));
+  expect((await ok("GET", `/jobs/${id}/proofs`, client)).items[0].pages).toEqual([1, 2].map((n) => ({ number: n, width: 1800, height: 2400, thumbUrl: expect.stringMatching(new RegExp(`^https://storage\\.example\\.test/pages/[\\w-]+/${n}s\\.jpg$`)), previewUrl: expect.stringMatching(new RegExp(`/${n}\\.jpg$`)) })));
   await ok("POST", `/proofs/${proof.id}/comments`, client, { body: "Logo is too small", page: 1, x: 0.5, y: 0.5 });
   await ok("POST", `/proofs/${proof.id}/decision`, client, { decision: "approve" });
 
@@ -320,6 +315,7 @@ test("a file counts only once all of it is in storage, and only its owner can us
   expect((await open(client, { sizeBytes: 2 * 1024 ** 3 })).urls).toHaveLength(128);
   expect((await call("POST", "/api/v1/uploads", client, { fileName: "a", sizeBytes: 2 * 1024 ** 3 + 1, purpose: "brief_asset" })).status).toBe(413);
   expect(await code(call("POST", "/api/v1/uploads", client, { fileName: "a", sizeBytes: 9, purpose: "proof" }))).toBe("forbidden");
+  expect(await code(call("POST", "/api/v1/uploads", client, { fileName: "logo.pdf.exe", mimeType: "application/pdf", sizeBytes: 9, purpose: "brief_asset" }))).toBe("risky_file");
 
   const up = await open(client);
   const key = up.urls[0].split("#")[0];
@@ -358,7 +354,7 @@ test("downloads stay locked for clients until printing, and a failed delete is t
   expect(await code(get(final.id, ""))).toBe("unauthenticated");
 
   await ok("PATCH", `/jobs/${id}`, own, { status: "delivered" });
-  await expect.poll(() => bucket.size).toBe(6); // two files, and two pictures of each page
+  expect(bucket.size).toBe(6); // two files, and two pictures of each page
   storageWorks = false;
   await ok("PATCH", `/jobs/${id}`, own, { status: "closed" });
   expect([bucket.size, await count("removals")]).toEqual([6, 2]);
@@ -367,33 +363,31 @@ test("downloads stay locked for clients until printing, and a failed delete is t
   expect([bucket.size, await count("removals")]).toEqual([1, 0]);
 });
 
-test("page pictures: the studio is told why they failed and can try again, and closing leaves none behind", async () => {
+test("page pictures have to be there, unused ones are deleted, and typed names never become links", async () => {
   const { own, des, pro, designer, client } = await studioOf4();
   const { id } = await ok("POST", "/jobs", client, REQUEST);
   await ok("PATCH", `/jobs/${id}`, own, { assigneeId: des, proofreaderId: pro, status: "in_design" });
-  drawn = async () => ({ bad: "This PDF needs a password." });
-  const proof = await ok("POST", `/jobs/${id}/proofs`, designer, { uploadId: await upload(designer, "v1.pdf", "proof", id) });
-  expect(proof.preview).toEqual({ status: "making" });
-  const seen = async (c: string) => (await ok("GET", `/proofs/${proof.id}`, c)) as { preview?: object; pages: object[]; pageCount: number };
-  await expect.poll(async () => (await seen(own)).preview).toEqual({ status: "failed", why: "This PDF needs a password." });
-  await ok("POST", `/proofs/${proof.id}/check`, own, { result: "skip", note: "Agreed by phone" });
-  expect((await seen(client)).preview).toEqual({ status: "failed" }); // the reason is the studio's business
-  expect(await code(call("POST", `/api/v1/proofs/${proof.id}/pictures`, client, {}))).toBe("forbidden");
+  const about = { fileName: "v1.pdf", sizeBytes: PDF.length, purpose: "proof", jobId: id };
+  const up = await ok("POST", "/uploads", designer, { ...about, pages: 1 });
+  expect((await call("POST", "/api/v1/uploads", designer, { ...about, pages: 401 })).status).toBe(422);
+  bucket.set(up.urls[0].split("#")[0], PDF).set(up.pictures[0].full, "jpg");
+  const say = (pictures?: unknown) => call("POST", `/api/v1/uploads/${up.uploadId}/stored`, designer, { multipart: "m", pictures });
+  expect(await code(say())).toBe("bad_file"); // promised one
+  expect(await code(say([[900, 1200]]))).toBe("bad_file"); // its thumbnail is missing
+  expect(await code(say([["900", 1200]]))).toBe("validation_failed");
+  bucket.set(up.pictures[0].thumb, "jpg");
+  expect((await say([[900, 1200]])).status).toBe(204);
 
-  let finish = () => {};
-  drawn = async (order) => (await new Promise<void>((r) => (finish = r)), twoPages(order));
-  await ok("POST", `/proofs/${proof.id}/pictures`, designer, {});
-  // A name that looks like a picture's, typed by a person, never becomes a link
-  await ok("POST", `/proofs/${proof.id}/comments`, client, { body: "pages/x/1.jpg" });
-  expect((await ok("GET", `/proofs/${proof.id}/comments`, client)).items[0].body).toBe("pages/x/1.jpg");
-  // The job closes while the pictures are still being made
-  await ok("POST", `/proofs/${proof.id}/decision`, client, { decision: "approve" });
-  await ok("POST", `/uploads/${await upload(designer, "final.pdf", "deliverable", id)}/complete`, designer, {});
-  for (const status of ["delivered", "closed"]) await ok("PATCH", `/jobs/${id}`, own, { status });
-  finish();
-  await expect.poll(() => bucket.size).toBe(1);
-  await new Promise((r) => setTimeout(r, 200));
-  expect([bucket.size, (await seen(client)).pages]).toEqual([1, []]);
+  // Left unused for two days: the next upload clears it away
+  await lite.exec("update uploads set data = jsonb_set(data, '{at}', '\"2020-01-01T00:00:00.000Z\"'); update studio set rev = rev + 1");
+  const plain = await ok("POST", "/uploads", designer, about); // no pictures this time
+  expect([bucket.size, plain.pictures]).toEqual([0, []]);
+  bucket.set(plain.urls[0].split("#")[0], PDF);
+  await ok("POST", `/uploads/${plain.uploadId}/stored`, designer, { multipart: "m" });
+  const proof = await ok("POST", `/jobs/${id}/proofs`, designer, { uploadId: plain.uploadId });
+  expect(proof).toMatchObject({ pageCount: 1, pages: [] });
+  await ok("POST", `/proofs/${proof.id}/comments`, own, { body: "pages/x/1.jpg" });
+  expect((await ok("GET", `/proofs/${proof.id}/comments`, own)).items[0].body).toBe("pages/x/1.jpg");
 });
 
 test("a refused change leaves nothing behind, and one client never sees another's jobs", async () => {

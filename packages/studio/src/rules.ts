@@ -2,7 +2,7 @@
  * The studio's rules, one route at a time (docs/blueprint/07 §4 and 09): who may see and do what, how a job moves, what is logged.
  * Pure functions over the lists in db.ts. The API runs them on real data inside a transaction; the demo runs them in the browser.
  */
-import { can, canClientDownload, clientChanges, ClientPatch, ContactPatch, Invite, JobPatch, JobView, LogFilter, SettingsPatch, NewClient, NewClientJob, NewJobRequest, NewUpload, ProofCheckRequest, ProofComment as ProofCommentSchema, ReportFilter, ReportSet, SERVICE_LABEL, TeamInvite, TeamPatch, type ActivityEvent, type ClientOverview, type ClientRecord, type DesignerChoice, type FileKind, type HistoryEvent, type Job, type JobStatus, type LogEntry, type LogKind, type ManagerOverview, type Me, type Permission, type Proof, type Role, type StaffOverview, type StudioSettings, type TeamRecord, type WorkItem, type Workload } from "@viora/contracts";
+import { can, canClientDownload, clientChanges, ClientPatch, ContactPatch, Invite, isRiskyFile, JobPatch, JobView, LogFilter, SettingsPatch, NewClient, NewClientJob, NewJobRequest, NewUpload, ProofCheckRequest, ProofComment as ProofCommentSchema, ReportFilter, ReportSet, riskyFileMessage, SERVICE_LABEL, TeamInvite, TeamPatch, type ActivityEvent, type ClientOverview, type ClientRecord, type DesignerChoice, type FileKind, type HistoryEvent, type Job, type JobStatus, type LogEntry, type LogKind, type ManagerOverview, type Me, type Permission, type Proof, type Role, type StaffOverview, type StudioSettings, type TeamRecord, type WorkItem, type Workload } from "@viora/contracts";
 import { keptAtClose, id, movedDue, summary, type Db, type DbJob, type DbOrg, type DbProof, type DbUser } from "./db.ts";
 import { fmtLimit } from "./format.ts";
 import { openJobs } from "./attention.ts";
@@ -25,8 +25,6 @@ export class HttpError extends Error {
 const config = {
   /** False when no file storage is connected. */
   uploads: true,
-  /** Whether real page pictures are made after an upload. The demo draws its own. */
-  pictures: false,
   /** Draws a page of a proof. Without it, proofs have no page pictures. */
   preview: undefined as ((title: string, version: number, page: number, w: number, h: number, booklet: boolean) => string) | undefined,
 };
@@ -182,11 +180,9 @@ function toProof(db: Db, u: DbUser, p: DbProof): Proof {
           const url = config.preview!(job.title, p.version, i + 1, w, h, tall); // vector demo art, so one image serves both sizes
           return { number: i + 1, thumbUrl: url, previewUrl: url, width: w, height: h };
         });
-  const { fileId: _f, pictures: _p, check, attempt, preview: saved, ...rest } = p;
-  const missing = file && !pages.length && config.pictures ? (saved ?? { status: "failed" as const }) : undefined; // sent before pictures were connected: offer to make them
-  const preview = missing ? { preview: isStaff(u) ? missing : { status: missing.status } } : {};
+  const { fileId: _f, pictures: _p, check, attempt, ...rest } = p;
   // To a client, a proof begins when it reaches them.
-  return isStaff(u) ? { ...rest, check, attempt, ...(file ? { file } : {}), pages, ...preview } : { ...rest, createdAt: check.at ?? p.createdAt, ...(file ? { file } : {}), pages, ...preview };
+  return isStaff(u) ? { ...rest, check, attempt, ...(file ? { file } : {}), pages } : { ...rest, createdAt: check.at ?? p.createdAt, ...(file ? { file } : {}), pages };
 }
 
 function parse<T>(schema: { safeParse: (v: unknown) => { success: true; data: T } | { success: false; error: { issues: { path: PropertyKey[]; message: string }[] } } }, body: unknown): T {
@@ -575,12 +571,13 @@ on("POST", "/uploads", ({ db, body }) => {
   if (!config.uploads) throw new HttpError(409, "uploads_off", "Files can't be uploaded yet. Add a link to a shared folder instead.");
   const max = db.settings.maxUploadMb;
   if (!(Number(body.sizeBytes) <= max * 1024 ** 2)) throw new HttpError(413, "too_large", `Files can be up to ${fmtLimit(max)} each.`);
-  const { mimeType, ...data } = parse(NewUpload, body);
+  const { mimeType, pages, ...data } = parse(NewUpload, body);
+  if (isRiskyFile(data.fileName)) throw new HttpError(422, "risky_file", riskyFileMessage(data.fileName));
   if (data.purpose === "proof" || data.purpose === "deliverable") need(u, "jobs.work");
   if (data.jobId) getJob(db, u, data.jobId);
   // Uploads nobody used within two days are dropped, and their files with them
   db.uploads = db.uploads.filter((x) => Date.now() - Date.parse(x.at) < 2 * 86_400_000);
-  const up = { id: id("upl"), byId: u.id, at: now(), mimeType: mimeType || "application/octet-stream", ...data };
+  const up = { id: id("upl"), byId: u.id, at: now(), mimeType: mimeType || "application/octet-stream", ...data, ...(pages && data.purpose === "proof" ? { pages } : {}) };
   db.uploads.push(up);
   return { uploadId: up.id };
 });
@@ -653,12 +650,14 @@ on("POST", "/jobs/:id/proofs", ({ db, params, body }) => {
   const j = getJob(db, u, params.id!);
   if (!["in_design", "changes_requested"].includes(j.status)) throw new HttpError(409, "invalid_transition", "A proof can be uploaded while the job is in design or after changes are requested.");
   const note = freeText(body.note, "note", 2000);
-  const f = completeUpload(db, u, getUpload(db, u, body.uploadId, "proof", j.id), j.id);
+  const up = getUpload(db, u, body.uploadId, "proof", j.id);
+  const { pictures } = up;
+  const f = completeUpload(db, u, up, j.id);
   const earlier = db.proofs.filter((p) => p.jobId === j.id);
   const version = earlier.filter(released).length + 1; // returned proofs don't use up a number the client would miss
   const attempt = earlier.filter((p) => p.version === version).length + 1;
-  const pageCount = !config.preview ? 1 : j.service.category === "publication_design" ? 4 : 2; // the real number comes with the page pictures
-  const p: DbProof = { id: id("prf"), jobId: j.id, version, attempt, check: { status: "waiting" }, fileId: f.id, pageCount, createdAt: now(), ...(config.pictures ? { preview: { status: "making" } } : {}), ...(note ? { note } : {}) };
+  const pageCount = pictures?.length ?? (!config.preview ? 1 : j.service.category === "publication_design" ? 4 : 2);
+  const p: DbProof = { id: id("prf"), jobId: j.id, version, attempt, check: { status: "waiting" }, fileId: f.id, pageCount, createdAt: now(), ...(pictures ? { pictures } : {}), ...(note ? { note } : {}) };
   db.proofs.push(p);
   setStatus(db, u, j, "internal_check");
   log(db, u, j, "proof_uploaded", `uploaded proof v${version} for the internal check`, undefined, { internal: true });
@@ -690,15 +689,6 @@ on("POST", "/proofs/:id/check", ({ db, params, body }) => {
   log(db, u, j, "proof_uploaded", `shared proof v${p.version} for review`, `Proof v${p.version} is ready for review`, { note: `${result === "skip" ? "Internal check skipped" : "Passed the internal check"}${note ? `: ${note}` : ""}` });
   if (j.assignee && j.assignee.id !== u.id) notify(db, j.assignee.id, j, "proof_check", `Proof v${p.version} was sent to the client`);
   return toJob(db, u, j);
-});
-/** Try again to make the page pictures. */
-on("POST", "/proofs/:id/pictures", ({ db, params }) => {
-  const u = me(db);
-  if (!can(u.role, "proofs.check")) need(u, "jobs.work"); // anyone in the studio who has the job
-  const { p } = getProof(db, u, params.id!);
-  if (!config.pictures || p.pictures || !db.files.some((f) => f.id === p.fileId)) throw new HttpError(409, "no_pictures", "Page pictures can't be made for this proof.");
-  p.preview = { status: "making" };
-  return toProof(db, u, p);
 });
 on("GET", "/proofs/:id", ({ db, params }) => {
   const u = me(db);

@@ -6,7 +6,6 @@ import type { Auth } from "./auth.ts";
 import { enquiries } from "./enquiries.ts";
 import type { Limit } from "./limit.ts";
 import type { Send } from "./mail.ts";
-import type { Draw } from "./previews.ts";
 import type { Storage } from "./storage.ts";
 import { studio } from "./studio.ts";
 
@@ -20,11 +19,9 @@ interface Parts {
   studioEmail: string;
   /** Without it, everything works except files. */
   storage: Storage | undefined;
-  /** Without it, proofs can be downloaded but not seen on screen. */
-  draw: Draw | undefined;
 }
 
-export function createApp({ auth, pool, send, limit, appURL, studioEmail, storage, draw }: Parts) {
+export function createApp({ auth, pool, send, limit, appURL, studioEmail, storage }: Parts) {
   const app = new Hono();
   app.use(secureHeaders());
   app.use(async (c, next) => {
@@ -40,6 +37,6 @@ export function createApp({ auth, pool, send, limit, appURL, studioEmail, storag
   app.on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(c.req.raw));
 
   app.use("/api/v1/*", csrf({ origin: appURL }));
-  app.route("/api/v1", studio({ pool, auth, send, appURL, storage, draw }));
+  app.route("/api/v1", studio({ pool, auth, send, appURL, storage }));
   return app;
 }

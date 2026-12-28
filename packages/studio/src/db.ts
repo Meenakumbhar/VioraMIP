@@ -43,6 +43,9 @@ export interface DbUpload {
   at: string;
   /** Set until the whole file has reached storage. The demo sends nothing, so it never sets this. */
   waiting?: true;
+  /** How many page pictures were promised, and their sizes once they are there. */
+  pages?: number;
+  pictures?: [number, number][];
 }
 
 /** Every stage change, with who and when. Append-only: reports are calculated from it and it can't be rebuilt later. */

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { EnquiryRequest } from "../packages/contracts/src/enquiry.ts";
@@ -187,57 +188,75 @@ test("sign in with Google: only where the API answers, refused, then let in, the
   expect(signedOut).toBe(true);
 });
 
-test("real files: a proof goes to storage in parts, and shows without page pictures", async ({ page }) => {
+test("real files: a proof goes to storage in parts, with pictures of its pages, or without them", async ({ page }) => {
+  test.setTimeout(60_000);
+  // The live site's security header, because drawing pages needs parts of it
+  const csp = (JSON.parse(readFileSync("apps/dashboard/vercel.json", "utf8")).headers[0].headers as { key: string; value: string }[]).find((h) => h.key === "Content-Security-Policy")!.value;
+  await page.route(DASH + "/**", async (r) => {
+    const res = await r.fetch();
+    await r.fulfill({ response: res, headers: { ...res.headers(), "content-security-policy": csp } });
+  });
+  const blocked: string[] = [];
+  page.on("console", (m) => /Content Security Policy/i.test(m.text()) && blocked.push(m.text()));
   const at = new Date().toISOString();
   const des = { id: "d1", name: "Dana Reed", role: "designer" };
   const job = { id: "j1", number: "JOB-0001", title: "Spring catalog", status: "in_design", version: 2, organisation: { id: "o1", name: "Reed Press" }, service: { category: "publication_design", name: "Publication design" }, brief: { description: "A 24 page catalog." }, priority: "standard", dueAt: new Date(Date.now() + 5 * 86_400_000).toISOString(), timeZone: "America/New_York", revisions: { used: 0 }, assignee: des, createdAt: at, updatedAt: at, nextAction: { actor: "staff", label: "Upload the first proof" } };
   const file = { id: "fil_1", name: "catalog.pdf", sizeBytes: 25, mimeType: "application/pdf", kind: "proof", uploadedBy: des, uploadedAt: at };
   const proofs: Record<string, unknown>[] = [];
-  const parts: Record<string, string> = {};
+  const parts: Record<string, Buffer> = {};
   let tries = 0;
   let finished: unknown;
+  let opened: { sizeBytes: number; pages?: number } | undefined;
   await page.route("https://bucket.r2.cloudflarestorage.com/**", (r) => {
     const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "PUT" };
     if (r.request().method() === "PUT" && ++tries === 1) return r.fulfill({ status: 500, headers: cors }); // the line drops once
-    if (r.request().method() === "PUT") parts[new URL(r.request().url()).pathname] = r.request().postData()!;
+    if (r.request().method() === "PUT") parts[new URL(r.request().url()).pathname] = r.request().postDataBuffer()!;
     return r.fulfill({ status: 200, headers: cors });
   });
   await page.route("**/api/v1/**", (r) => {
     const path = new URL(r.request().url()).pathname.slice("/api/v1".length);
     const json = (v: unknown) => r.fulfill({ json: v });
     if (path === "/auth/session") return json({ user: { ...des, email: "d1@example.test", timeZone: "America/New_York", notificationPrefs: { email: true }, maxUploadMb: 2048, uploads: true } });
-    if (path === "/uploads") return json({ uploadId: "upl_1", multipart: "m1", partSize: 10, urls: [1, 2, 3].map((n) => `https://bucket.r2.cloudflarestorage.com/${n}`) });
+    if (path === "/uploads") {
+      const at = (name: string | number) => `https://bucket.r2.cloudflarestorage.com/${name}`;
+      opened = r.request().postDataJSON();
+      return json({ uploadId: "upl_1", multipart: "m1", partSize: 200, urls: Array.from({ length: Math.ceil(opened!.sizeBytes / 200) }, (_, i) => at(i + 1)), pictures: Array.from({ length: opened!.pages ?? 0 }, (_, i) => ({ full: at(`p${i + 1}`), thumb: at(`p${i + 1}s`) })) });
+    }
     if (path === "/uploads/upl_1/stored") return (finished = r.request().postDataJSON()), r.fulfill({ status: 204 });
     if (path === "/jobs/j1/proofs" && r.request().method() === "POST") {
-      proofs.push({ id: "p1", jobId: "j1", version: 1, attempt: 1, check: { status: "waiting" }, pageCount: 1, createdAt: at, file, pages: [], preview: { status: "failed", why: "This PDF needs a password." } });
+      proofs.push({ id: "p1", jobId: "j1", version: 1, attempt: 1, check: { status: "waiting" }, pageCount: 1, createdAt: at, file, pages: [] });
       Object.assign(job, { status: "internal_check", nextAction: { actor: "staff", label: "Choose a proofreader for proof v1" } });
       return json(proofs[0]);
     }
-    if (path === "/proofs/p1/pictures") return (proofs[0]!.preview = { status: "making" }), json(proofs[0]);
     if (path === "/jobs/j1") return json(job);
     if (path === "/jobs/j1/proofs") return json({ items: proofs });
     return json({ items: [], nextCursor: null, unreadCount: 0 });
   });
   await page.goto(DASH + "/jobs/j1?tab=brief");
-  await page.locator("input[type=file]").first().setInputFiles({ name: "catalog.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7 0123456789 catalo") });
-  await expect(page.getByRole("progressbar", { name: "Uploading catalog.pdf" })).toBeVisible();
-  await scan(page, "a file on its way");
-  await expect.poll(() => proofs.length, { timeout: 10_000 }).toBe(1);
-  expect(parts["/1"]! + parts["/2"]! + parts["/3"]!).toBe("%PDF-1.7 0123456789 catalo");
-  expect(finished).toEqual({ multipart: "m1" });
-  await expect(page.getByRole("progressbar", { name: /^Uploading/ })).toHaveCount(0);
+  const send = (name: string, buffer: Buffer) => page.locator("input[type=file]").first().setInputFiles({ name, mimeType: "application/pdf", buffer });
+  await send("broken.pdf", Buffer.from("%PDF-1.7 nothing in here"));
+  await expect(page.getByRole("alert")).toContainText("This PDF is damaged");
+  await expect(page.getByRole("button", { name: "Send it without page pictures" })).toBeVisible();
+  await scan(page, "a proof that can't be drawn");
+  expect(opened).toBeUndefined(); // nothing was sent
+
+  const box = (w: number, h: number, more = "") => `<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${w} ${h}]${more}>>`;
+  const text = "BT /F 60 Tf 60 600 Td (Proof) Tj ET";
+  const pdf = Buffer.from(`%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R 4 0 R]/Count 2>>endobj\n3 0 obj${box(600, 800, "/Contents 5 0 R/Resources<</Font<</F<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>>>>>")}endobj\n4 0 obj${box(800, 400)}endobj\n5 0 obj<</Length ${text.length}>>stream\n${text}\nendstream endobj\ntrailer<</Root 1 0 R>>\n%%EOF`);
+  await send("catalog.pdf", pdf);
+  await expect(page.getByRole("progressbar", { name: /catalog\.pdf/ })).toBeVisible();
+  await expect.poll(() => proofs.length, { timeout: 15_000 }).toBe(1);
+  expect(opened!.pages).toBe(2);
+  expect(Buffer.concat(Array.from({ length: Math.ceil(pdf.length / 200) }, (_, i) => parts[`/${i + 1}`]!)).equals(pdf)).toBe(true);
+  expect(finished).toEqual({ multipart: "m1", pictures: [[1800, 2400], [2400, 1200]] });
+  for (const p of ["/p1", "/p1s", "/p2", "/p2s"]) expect(parts[p]!.subarray(0, 3).toString("hex"), p).toBe("ffd8ff");
+  expect(parts["/p1"]!.length).toBeGreaterThan(parts["/p2"]!.length); // the text is on page 1
+  expect(blocked).toEqual([]);
+  await expect(page.getByRole("progressbar", { name: /catalog/ })).toHaveCount(0);
+
   await page.goto(DASH + "/jobs/j1?tab=proof");
   await expect(page.getByRole("button", { name: "Download proof" })).toBeVisible();
-  await expect(page.getByText("This PDF needs a password.")).toBeVisible();
   await scan(page, "a proof without page pictures");
-  await page.getByRole("button", { name: "Try again" }).click();
-  await expect(page.getByText("Preparing the pages.")).toBeVisible();
-  // The pictures are ready: they appear without a reload
-  const url = "https://bucket.r2.cloudflarestorage.com/page.jpg";
-  delete proofs[0]!.preview;
-  Object.assign(proofs[0]!, { pageCount: 2, pages: [1, 2].map((number) => ({ number, thumbUrl: url, previewUrl: url, width: 900, height: 1200 })) });
-  await expect(page.getByAltText("Proof v1, page 1")).toBeVisible({ timeout: 10_000 });
-  await expect(page.getByText("1 of 2")).toBeVisible();
 });
 
 // Small groups: each test has 30 seconds, and a scan of a busy page takes a few.
@@ -297,7 +316,9 @@ test("a job for a client starts at once", async ({ page }) => {
   await main.getByLabel(/^Designer/).selectOption({ index: 1 });
   await main.getByLabel(/^Proofreader/).selectOption({ label: "Kavya Menon" });
   await main.getByLabel(/^Due date/).fill("2030-01-15T10:00");
-  await main.locator("input[type=file]").setInputFiles({ name: "wording.pdf", mimeType: "application/pdf", buffer: Buffer.from("x") });
+  await main.locator("input[type=file]").setInputFiles(["wording.pdf", "setup.exe"].map((name) => ({ name, mimeType: "application/pdf", buffer: Buffer.from("x") })));
+  await expect(main.getByRole("alert")).toContainText("“setup.exe” can't be uploaded");
+  await expect(main.getByRole("button", { name: /^Remove / })).toHaveCount(1); // the other file is kept
   await main.getByRole("button", { name: "Create job & start design" }).click();
   await expect(page.getByRole("heading", { name: "Acknowledgment cards" })).toBeVisible();
   await expect(main.getByText("In design").first()).toBeVisible();

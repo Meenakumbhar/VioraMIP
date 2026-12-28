@@ -47,7 +47,7 @@ export async function http<T>(method: "GET" | "POST" | "PATCH", path: string, bo
   return data as T;
 }
 
-let sending: { name: string; percent: number } | null = null;
+let sending: { name: string; percent: number; preparing?: true } | null = null;
 const watchers = new Set<() => void>();
 const report = (s: typeof sending) => {
   sending = s;
@@ -73,24 +73,33 @@ async function sendPart(url: string, part: Blob) {
   }
 }
 
-/** Sends a file straight to storage, in parts, so a dropped connection repeats only one part. Returns the id to use it by. */
-export async function uploadFile(file: File, purpose: FileKind, jobId?: string) {
-  const up = await http<OpenUpload>("POST", "/uploads", { fileName: file.name, mimeType: file.type, sizeBytes: file.size, purpose, jobId });
-  if (inDemo()) return up.uploadId;
-  report({ name: file.name, percent: 0 });
+/** Sends a file straight to storage, with pictures of its pages if it is a proof, in parts, so a dropped connection repeats only one part. Returns the id to use it by. */
+export async function uploadFile(file: File, purpose: FileKind, jobId?: string, withPages = purpose === "proof") {
+  const about = { fileName: file.name, mimeType: file.type, sizeBytes: file.size, purpose, jobId };
+  if (inDemo()) return (await http<{ uploadId: string }>("POST", "/uploads", about)).uploadId;
   addEventListener("beforeunload", stay);
   try {
+    report({ name: file.name, percent: 0, ...(withPages ? { preparing: true } : {}) });
+    const pages = withPages ? await (await import("./pages.ts")).drawPages(file, (percent) => report({ name: file.name, percent, preparing: true })) : [];
+    const up = await http<OpenUpload>("POST", "/uploads", { ...about, ...(pages.length ? { pages: pages.length } : {}) });
+    // Everything to send: the pictures, then the file in parts. A slice has no type, so storage needs no extra permission for it.
+    const parts: [url: string, part: Blob][] = [
+      ...up.pictures.flatMap(({ full, thumb }, i): [string, Blob][] => [[full, pages[i]!.full.slice()], [thumb, pages[i]!.thumb.slice()]]),
+      ...up.urls.map((url, i): [string, Blob] => [url, file.slice(i * up.partSize, (i + 1) * up.partSize)]),
+    ];
+    const total = parts.reduce((n, [, p]) => n + p.size, 0);
+    report({ name: file.name, percent: 0 });
     let next = 0;
-    let done = 0;
+    let sent = 0;
     const lane = async () => {
-      while (next < up.urls.length) {
-        const i = next++;
-        await sendPart(up.urls[i]!, file.slice(i * up.partSize, (i + 1) * up.partSize));
-        report({ name: file.name, percent: Math.round((++done / up.urls.length) * 100) });
+      while (next < parts.length) {
+        const [url, part] = parts[next++]!;
+        await sendPart(url, part);
+        report({ name: file.name, percent: Math.round(((sent += part.size) / total) * 100) });
       }
     };
     await Promise.all([lane(), lane(), lane()]);
-    await http("POST", `/uploads/${up.uploadId}/stored`, { multipart: up.multipart });
+    await http("POST", `/uploads/${up.uploadId}/stored`, { multipart: up.multipart, pictures: pages.map((p) => p.size) });
     return up.uploadId;
   } finally {
     removeEventListener("beforeunload", stay);

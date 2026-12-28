@@ -106,6 +106,16 @@ describe("settings", () => {
     expect(upload("not a size")).toBe("too_large");
   });
 
+  it("refuses programs and scripts, whoever sends them", () => {
+    const upload = (fileName: string, purpose = "brief_asset") => code(() => handle("POST", "/uploads", { fileName, mimeType: "application/pdf", sizeBytes: 10, purpose }));
+    for (const who of ["priya", "arjun"] as const) {
+      as(who);
+      for (const bad of ["setup.exe", "Logo.pdf.EXE", "run.bat", "a.js", "a.vb", "a.vbs", "a.lnk", "tool.exe. .", "disk.vhd"]) expect(upload(bad), bad).toBe("risky_file");
+      for (const fine of ["logo.ai", "book.indd", "photos.zip", "art.eps", "logo.svg", "list.xlsx", "exe", "my.exe notes.pdf", "a.json", "font.otf", "a.psd"]) expect(upload(fine), fine).toBe("allowed");
+    }
+    expect(upload("final.exe", "deliverable")).toBe("risky_file");
+  });
+
   it("gives new clients the defaults and leaves existing agreements alone", () => {
     const agreements = () => get<{ items: ClientRecord[] }>("/organisations").items.map((c) => c.agreement);
     const before = agreements();

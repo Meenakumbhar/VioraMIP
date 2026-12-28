@@ -12,7 +12,7 @@ import { SelectField, TextArea, TextField } from "../components/ui/Field.tsx";
 import { Avatar, Panel } from "../components/ui/Panel.tsx";
 import { Empty, ErrorState, FormError, Loading } from "../components/ui/States.tsx";
 import { StatusBadge } from "../components/ui/StatusBadge.tsx";
-import { downloadFile } from "../lib/http.ts";
+import { ApiError, downloadFile } from "../lib/http.ts";
 import { fmtDate, fmtDue, fmtSize, isOverdue } from "../lib/format.ts";
 import { STAGE_INDEX } from "../lib/stages.ts";
 
@@ -422,6 +422,11 @@ function StaffActions({ j, manage }: { j: Job; manage: boolean }) {
               Choose file &amp; send for checking
             </Button>
             <FormError error={proof.error} />
+            {proof.error instanceof ApiError && proof.error.code === "no_pictures" && (
+              <Button size="sm" variant="secondary" onClick={() => proof.mutate({ ...proof.variables!, withoutPages: true }, { onSuccess: () => setProofNote("") })}>
+                Send it without page pictures
+              </Button>
+            )}
             </>
             ) : <NoUploads />}
           </div>

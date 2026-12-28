@@ -4,13 +4,13 @@
  */
 import { randomUUID } from "node:crypto";
 import { canSignIn, configure, DEFAULT_SETTINGS, HttpError, isTimeZone, run, summary, type Db, type DbOrg, type DbUser } from "@viora/studio";
+import { StoredUpload } from "@viora/contracts";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { Pool, PoolClient } from "pg";
 import type { Auth } from "./auth.ts";
 import { Refused } from "./http.ts";
 import { inviteMail, type Send } from "./mail.ts";
-import type { Draw } from "./previews.ts";
 import type { Storage } from "./storage.ts";
 
 type Sql = Pick<PoolClient, "query">;
@@ -73,12 +73,11 @@ const PART = 16 * 1024 ** 2;
 const keyOf = (id: string) => `files/${id.slice(id.indexOf("_") + 1)}`;
 /** The folder of a proof's page pictures. */
 const folderOf = (fileId: string) => `${keyOf(fileId).replace("files/", "pages/")}/`;
-const keysOf = (db: Db) => new Set([...[...db.files, ...db.uploads].map((x) => keyOf(x.id)), ...db.files.filter((f) => f.kind === "proof").map((f) => folderOf(f.id))]);
-const MAX_PAGES = 400;
+const keysOf = (db: Db) => new Set([...[...db.files, ...db.uploads].map((x) => keyOf(x.id)), ...db.files.filter((f) => f.kind === "proof").map((f) => folderOf(f.id)), ...db.uploads.filter((u) => u.pages).map((u) => folderOf(u.id))]);
 const isProofType = (start: string) => /^(%PDF-|\x89PNG|\xff\xd8\xff)/.test(start);
 
-export function studio({ pool, auth, send, appURL, storage, draw }: { pool: Pool; auth: Auth; send: Send; appURL: string; storage: Storage | undefined; draw: Draw | undefined }) {
-  configure({ uploads: !!storage, pictures: !!storage && !!draw });
+export function studio({ pool, auth, send, appURL, storage }: { pool: Pool; auth: Auth; send: Send; appURL: string; storage: Storage | undefined }) {
+  configure({ uploads: !!storage });
   const app = new Hono();
   /**
    * ponytail: every job is held in memory and read again only after a change. Good for a few thousand jobs on one server.
@@ -185,42 +184,6 @@ export function studio({ pool, auth, send, appURL, storage, draw }: { pool: Pool
       console.error("Deleting files failed:", e instanceof Error ? e.message : e);
     }
   }
-  const drawing = new Set<string>();
-  /** Makes the page pictures of one proof. Nobody waits for it: the screen asks again until they are there. */
-  async function picture(storage: Storage, draw: Draw, p: Db["proofs"][number]) {
-    if (drawing.has(p.id)) return;
-    drawing.add(p.id);
-    const folder = folderOf(p.fileId);
-    try {
-      let done: Awaited<ReturnType<Draw>> | undefined;
-      for (let tries = 1; !done && tries <= 3; tries++) {
-        if (tries > 1) await new Promise((r) => setTimeout(r, 5_000 * tries));
-        try {
-          done = await draw({ source: await storage.link(keyOf(p.fileId), "proof"), pages: await storage.places(folder, MAX_PAGES) });
-        } catch (e) {
-          console.error("Page pictures failed:", e instanceof Error ? e.message : e);
-        }
-      }
-      const kept = await change("", false, (db) => {
-        const now = db.proofs.find((x) => x.id === p.id);
-        if (!now || !db.files.some((f) => f.id === p.fileId)) return false;
-        if (done && "sizes" in done) {
-          Object.assign(now, { pictures: done.sizes, pageCount: done.sizes.length });
-          delete now.preview;
-        } else now.preview = { status: "failed", ...(done ? { why: done.bad } : {}) };
-        return true;
-      });
-      if (!kept.result) await storage.remove(folder); // the job was closed in the meantime
-    } catch (e) {
-      console.error("Saving page pictures failed:", e instanceof Error ? e.message : e);
-    } finally {
-      drawing.delete(p.id);
-    }
-  }
-  /** Also picks up what a restart interrupted. */
-  function drawWaiting(db: Db) {
-    if (storage && draw) for (const p of db.proofs) if (p.preview?.status === "making" && db.files.some((f) => f.id === p.fileId)) void picture(storage, draw, p);
-  }
   /** Turns the names of page pictures into links. Only in these two fields, which nobody can type into. */
   async function link(storage: Storage, v: unknown): Promise<void> {
     if (!v || typeof v !== "object") return;
@@ -234,7 +197,10 @@ export function studio({ pool, auth, send, appURL, storage, draw }: { pool: Pool
   }
 
   /** The browser says every part was sent. Believe storage, not the browser. */
-  async function stored(storage: Storage, viewer: string, id: string, multipart: unknown) {
+  async function stored(storage: Storage, viewer: string, id: string, body: unknown) {
+    const said = StoredUpload.safeParse(body);
+    if (!said.success) throw new HttpError(422, "validation_failed", "That upload couldn't be read.");
+    const { multipart, pictures } = said.data;
     const mine = (db: Db) => {
       const up = db.uploads.find((x) => x.id === id && x.byId === viewer);
       if (!up) throw new HttpError(404, "not_found", "Upload not found.");
@@ -242,13 +208,19 @@ export function studio({ pool, auth, send, appURL, storage, draw }: { pool: Pool
     };
     const up = mine(await load(pool, viewer, false));
     if (!up.waiting) return;
-    const file = await storage.finish(keyOf(id), String(multipart));
+    const file = await storage.finish(keyOf(id), multipart);
     const wrong = !file || file.size !== up.sizeBytes ? `${up.fileName} didn't arrive complete. Upload it again.` : up.purpose === "proof" && !isProofType(file.start) ? "A proof has to be a PDF, PNG or JPEG file." : undefined;
+    const pages = up.pages ?? 0;
+    if (!wrong && (pictures.length !== pages || (pages && (await storage.count(folderOf(id))) < pages * 2))) throw new HttpError(422, "bad_file", "Some page pictures didn't arrive. Upload the proof again.");
     if (wrong) {
       if (file) await storage.remove(keyOf(id));
       throw new HttpError(422, "bad_file", wrong);
     }
-    await change(viewer, false, (db) => void delete mine(db).waiting);
+    await change(viewer, false, (db) => {
+      const up = mine(db);
+      delete up.waiting;
+      if (pages) up.pictures = pictures;
+    });
   }
 
   /** After saving, so a mail problem never loses the person. */
@@ -278,7 +250,6 @@ export function studio({ pool, auth, send, appURL, storage, draw }: { pool: Pool
         if (tz && isTimeZone(tz)) await pool.query(`update users set "timeZone" = $2 where id = $1 and "timeZone" is null`, [viewer, tz]);
         const db = await load(pool, viewer, light);
         const found = run(db, method, path + search, undefined) as object;
-        drawWaiting(db);
         if (storage && withPages) await link(storage, found);
         const download = /^\/files\/([^/]+)\/download$/.exec(path)?.[1]; // the rules have just allowed it
         if (!download) return c.json(found);
@@ -289,7 +260,7 @@ export function studio({ pool, auth, send, appURL, storage, draw }: { pool: Pool
       const body = JSON.parse((await c.req.text()) || "{}", (_, v) => (typeof v === "string" ? v.replaceAll("\0", "").toWellFormed() : v));
       const arrived = /^\/uploads\/([^/]+)\/stored$/.exec(path)?.[1];
       if (storage && method === "POST" && arrived) {
-        await stored(storage, viewer, arrived, body?.multipart);
+        await stored(storage, viewer, arrived, body);
         return c.body(null, 204);
       }
       const opens = method === "POST" && path === "/uploads";
@@ -299,11 +270,10 @@ export function studio({ pool, auth, send, appURL, storage, draw }: { pool: Pool
         return r;
       });
       if (storage && (gone || opens)) await clean(storage);
-      drawWaiting(db);
       if (storage && withPages) await link(storage, result);
       if (storage && opens) {
         const up = db.uploads.at(-1)!;
-        return c.json({ ...(result as object), partSize: PART, ...(await storage.begin(keyOf(up.id), Math.ceil(up.sizeBytes / PART))) });
+        return c.json({ ...(result as object), partSize: PART, ...(await storage.begin(keyOf(up.id), Math.ceil(up.sizeBytes / PART))), pictures: await storage.places(folderOf(up.id), up.pages ?? 0) });
       }
       if (result === null || result === undefined) return c.body(null, 204);
       const sent = await Promise.all(invites.map((p) => invite(db, p)));

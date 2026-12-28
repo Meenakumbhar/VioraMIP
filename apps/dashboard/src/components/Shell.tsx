@@ -200,13 +200,14 @@ export function Shell() {
 function Sending() {
   const s = useSending();
   if (!s) return null;
+  const doing = s.preparing ? "Preparing pages of" : "Uploading";
   return (
     <div className="fixed right-4 bottom-4 z-30 grid w-80 max-w-[calc(100vw-2rem)] gap-2 rounded-md border border-rule bg-white p-4 text-small shadow-1">
       <p className="flex justify-between gap-3">
-        <span className="truncate font-semibold text-navy">Uploading {s.name}</span>
+        <span className="truncate font-semibold text-navy">{doing} {s.name}</span>
         <span className="tabular-nums">{s.percent}%</span>
       </p>
-      <progress className="h-2 w-full accent-blue" max={100} value={s.percent} aria-label={`Uploading ${s.name}`} />
+      <progress className="h-2 w-full accent-blue" max={100} value={s.percent} aria-label={`${doing} ${s.name}`} />
       <p className="text-xs text-muted">Keep this page open until it finishes.</p>
     </div>
   );

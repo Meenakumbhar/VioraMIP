@@ -1,3 +1,5 @@
+import { isRiskyFile, riskyFileMessage } from "@viora/contracts";
+import { useState } from "react";
 import { useMe } from "../api.ts";
 import { fmtLimit, fmtSize } from "../lib/format.ts";
 
@@ -7,6 +9,7 @@ export const NoUploads = () => <p className="rounded-md bg-offwhite p-4 text-sma
 /** Choose files or drop them on the box: the browser's own file input covers it, so both work. */
 export function FilePicker({ files, onChange }: { files: File[]; onChange: (files: File[]) => void }) {
   const me = useMe();
+  const [refused, setRefused] = useState<string[]>([]);
   if (!me.uploads) return <NoUploads />;
   return (
     <div className="grid gap-5">
@@ -18,11 +21,18 @@ export function FilePicker({ files, onChange }: { files: File[]; onChange: (file
           multiple
           className="absolute inset-0 cursor-pointer opacity-0"
           onChange={(e) => {
-            onChange([...files, ...Array.from(e.target.files ?? [])]);
+            const chosen = Array.from(e.target.files ?? []);
+            setRefused(chosen.map((f) => f.name).filter(isRiskyFile));
+            onChange([...files, ...chosen.filter((f) => !isRiskyFile(f.name))]);
             e.target.value = ""; // so the same file can be chosen again after removing it
           }}
         />
       </label>
+      {refused.length > 0 && (
+        <div role="alert" className="grid gap-1 rounded-sm bg-danger-50 px-3 py-2 text-small font-semibold text-danger">
+          {refused.map((name, i) => <p key={i} className="break-words">{riskyFileMessage(name)}</p>)}
+        </div>
+      )}
       {files.length > 0 && (
         <ul className="divide-y divide-rule rounded-md border border-rule">
           {files.map((f, i) => (

@@ -8,8 +8,10 @@ export interface Storage {
   finish(key: string, multipart: string): Promise<{ size: number; start: string } | null>;
   /** A download link that works for five minutes. */
   link(key: string, name: string): Promise<string>;
-  /** Where a proof's page pictures go, for the picture maker: one place for each page there may be. */
+  /** Where a proof's page pictures go, for the designer's browser: one place for each page there may be. */
   places(folder: string, pages: number): Promise<{ full: string; thumb: string }[]>;
+  /** How many files are in a folder. */
+  count(folder: string): Promise<number>;
   /** A link to one page picture. The same for a whole hour, so browsers keep the picture instead of fetching it again. */
   picture(key: string): Promise<string>;
   /** Deletes for good: one file, or everything in a folder when it ends in "/". Fine if it's already gone. */
@@ -28,6 +30,10 @@ export function r2(account: string, bucket: string, accessKeyId: string, secretA
   };
   const signed = async (method: string, key: string, seconds: number, query: Record<string, string> = {}, datetime?: string) =>
     (await client.sign(at(key, { ...query, "X-Amz-Expires": String(seconds) }), { method, aws: { signQuery: true, ...(datetime ? { datetime } : {}) } })).url;
+
+  /** The files in a folder, up to 1,000. */
+  const inside = async (folder: string) =>
+    [...(await must("list files", await ask("GET", at("", { "list-type": "2", prefix: folder })))).matchAll(/<Key>(.+?)<\/Key>/g)].map((m) => m[1]!);
 
   return {
     async begin(key, parts) {
@@ -52,13 +58,14 @@ export function r2(account: string, bucket: string, accessKeyId: string, secretA
     },
     link: (key, name) => signed("GET", key, 300, { "response-content-type": "application/octet-stream", "response-content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)}` }),
     places: (folder, pages) => Promise.all(Array.from({ length: pages }, async (_, i) => ({ full: await signed("PUT", `${folder}${i + 1}.jpg`, 3600), thumb: await signed("PUT", `${folder}${i + 1}s.jpg`, 3600) }))),
-    picture: (key) => signed("GET", key, 3 * 3600, { "response-cache-control": "private, max-age=7200" }, `${new Date().toISOString().slice(0, 13).replaceAll("-", "")}0000Z`),
+    count: async (folder) => (await inside(folder)).length,
+    picture: (key) => signed("GET", key, 3 * 3600, { "response-content-type": "image/jpeg", "response-cache-control": "private, max-age=7200" }, `${new Date().toISOString().slice(0, 13).replaceAll("-", "")}0000Z`),
     async remove(key) {
       if (!key.endsWith("/")) return void (await must("delete a file", await ask("DELETE", at(key))));
       for (;;) {
-        const inside = [...(await must("list files", await ask("GET", at("", { "list-type": "2", prefix: key, "max-keys": "50" })))).matchAll(/<Key>(.+?)<\/Key>/g)].map((m) => m[1]!);
-        if (!inside.length) return;
-        await Promise.all(inside.map((k) => this.remove(k)));
+        const some = (await inside(key)).slice(0, 50);
+        if (!some.length) return;
+        await Promise.all(some.map((k) => this.remove(k)));
       }
     },
   };

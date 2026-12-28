@@ -185,7 +185,8 @@ R2 is a good fit. Downloads out of R2 carry no bandwidth fee, which matters with
 - **Download lock stays:** clients get final files only at printing, delivered or closed.
 - **Large files upload in parts.** Cloudflare recommends a single upload only below about 100 MB, and our limit is 2 GB. The draft API in 07 §4.4 supports only single uploads, so it needs extending.
 - **Check after upload:** size and file type are checked on the server before a file is accepted.
-- **Virus scan** before anyone on the team opens a client's file.
+- **Risky file types are refused** (built 2026-12-28): programs, scripts, shortcuts and disk images, by name, for everyone. It can't see inside a ZIP.
+- **Virus scan** before anyone on the team opens a client's file. For now by hand, with Microsoft Defender; an automatic paid service later.
 - **Page previews:** the PDF worker (Google Cloud Run) turns each PDF into a small thumbnail and a full-size image per page. The proof viewer already expects both.
 - **Security header:** the R2 address must be added to the dashboard's allowed list (`connect-src`, `img-src`), or uploads and previews will be blocked.
 
@@ -262,6 +263,7 @@ Browser ◀──── files, direct ────▶ R2
 
 - Forwarding `/api` keeps everything on one address, so the secure cookie design in 03 §4.3 still works.
 - **Why the API isn't on Vercel:** its functions accept request bodies up to 4.5 MB by default, and a small server is simpler to run.
+- **Changed 2026-12-28: no PDF worker.** The designer's browser draws the page pictures (PDF.js) and uploads them with the proof. The worker points below are kept only as a fallback, if proofs become too large for that.
 - **Why the PDF worker is separate:** a large PDF can use a lot of memory, and would slow the dashboard down for everyone. On Cloud Run it runs only when a proof is uploaded, so there's no monthly fee for waiting.
 - **If the worker fails:** the task is retried, and the team sees "Preview failed, try again" on the proof. The client isn't notified until the previews are ready and the proof has passed the internal check.
 - **Decided 2026-12-27:** the API, worker and database are all in Ohio, because most clients will be in the USA. Neon's region can't be changed later without moving the data. UK and EU clients' data is therefore stored in the USA, so the privacy terms must cover that transfer (§9, question 10).
@@ -314,7 +316,7 @@ flowchart TD
 | **B2** (Sign in with Google, real team and client invitations by email, and the activity log for them built 2026-12-27; by invitation only. The public quote form is emailed to the studio, with attempt limits, built 2026-12-28. Password login, reset and sign-in limits still to do) | Login, invites, password reset, attempt limits, email | B1 | A deactivated person is signed out at once |
 | **B3** (Built 2026-12-28: requests, assigning, stages, due dates, checks, approvals, messages, reports, settings and the log, on the same rules as the demo. Sending a proof or a final file waits for B4) | Jobs, checks, clients, team | B2 | The demo's rule tests pass on the real API |
 | **B4** (Uploads in parts, downloads, the client lock and deleting proofs at closing built 2026-12-28. Asking owners about old final files is still to do: the first could be due 6 months after a job closes) | Uploads and downloads on R2 | B3 | A 2 GB file uploads, owners are asked about old final files, locked files can't be opened, and closing a job removes its proof files and page previews from R2 |
-| **B5** (Page pictures built 2026-12-28 in `apps/previews`. The virus scan is still to do) | PDF worker on Google Cloud Run: previews and virus scan | B4 | A 24-page tabloid PDF opens quickly in the viewer, and a failed PDF can be retried |
+| **B5** (Changed 2026-12-28: the designer's browser draws the page pictures while uploading, so Google Cloud Run isn't needed. Built. The virus scan is still to do, and needs a new home) | PDF worker on Google Cloud Run: previews and virus scan | B4 | A 24-page tabloid PDF opens quickly in the viewer, and a failed PDF can be retried |
 | **B6** | Messages, notifications, emails | B3 | A new message shows within 10 seconds |
 | **B7** | Reports from the database | B3, A4 | Figures match hand-checked examples |
 | **B8** | Move to cost stage 2, separate live setup, load test, security review, restore a backup for real, pilot with one friendly client | B5–B7 | Pilot finishes one real job from request to delivery |

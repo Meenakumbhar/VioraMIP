@@ -15,7 +15,7 @@ const all = [...SERVICES, { ...WHITE_LABEL, slug: "white-label" }];
 <PageLayout title="Design Services" description="Seven design service areas — publication, creative, print, digital, branding, specialist stationery and white-label — delivered remotely in your formats, to your deadlines.">
   <PageHero folio="Services" title="Design services across publication, print and digital." highlight="publication, print and digital" lead="Seven service areas, one partner — delivered remotely in your formats, to your deadlines." crumbs={[{ href: "/", label: "Home" }, { label: "Services" }]} />
 
-  <nav aria-label="Service categories" data-theme="white" class="top-16 z-40 border-b border-line lg:sticky lg:top-[72px]">
+  <nav aria-label="Service categories" data-theme="white" class="z-40 border-b border-line lg:sticky lg:top-[88px]">
     <ul class="container-page flex snap-x gap-2.5 overflow-x-auto py-4">
       <li class="shrink-0 self-center pr-2 text-folio font-semibold text-subtle uppercase">Jump to</li>
       {
@@ -32,7 +32,7 @@ const all = [...SERVICES, { ...WHITE_LABEL, slug: "white-label" }];
 
   {
     all.map((s, i) => (
-      <Section theme={i % 2 ? "offwhite" : "white"} id={s.slug} class="scroll-mt-36">
+      <Section theme={i % 2 ? "offwhite" : "white"} id={s.slug} class="scroll-mt-40">
         <div class="grid items-center gap-10 lg:grid-cols-12" data-reveal>
           <div class="lg:col-span-5">
             <Folio>{String(i + 1).padStart(2, "0")} — {s.key === "A" ? "Our specialty" : "Service"}</Folio>

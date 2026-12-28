@@ -1,0 +1,89 @@
+---
+/** Illustration: print pieces travelling around a dotted globe. Drawn at build time, no script or image file. */
+type P = [number, number];
+// ponytail: hand-traced coastlines [longitude, latitude], good enough for dots; swap for real map data if ever drawn as outlines.
+const LAND: P[][] = [
+  [[-166, 66], [-156, 71], [-128, 70], [-110, 68], [-95, 69], [-94, 60], [-88, 57], [-82, 55], [-79, 52], [-78, 60], [-74, 62], [-66, 59], [-60, 54], [-56, 52], [-65, 49], [-61, 46], [-70, 43], [-74, 40], [-76, 35], [-81, 31], [-80, 26], [-83, 29], [-90, 30], [-97, 27], [-96, 19], [-91, 19], [-88, 21], [-87, 16], [-83, 14], [-82, 9], [-78, 8], [-86, 12], [-95, 16], [-105, 20], [-110, 25], [-114, 31], [-118, 34], [-124, 41], [-124, 48], [-133, 56], [-146, 61], [-160, 57]],
+  [[-90, 73], [-80, 73], [-66, 66], [-64, 63], [-74, 65], [-86, 70]],
+  [[-55, 60], [-43, 60], [-22, 70], [-20, 80], [-35, 83], [-60, 82], [-68, 77], [-54, 70]],
+  [[-78, 8], [-72, 12], [-62, 10], [-51, 4], [-44, -2], [-35, -6], [-39, -15], [-42, -23], [-49, -27], [-54, -34], [-62, -39], [-66, -46], [-69, -54], [-74, -50], [-73, -38], [-71, -20], [-76, -14], [-81, -5], [-79, 2]],
+  [[-84, 22], [-75, 20.5], [-69, 19], [-69, 18], [-78, 20]],
+  [[-17, 15], [-16, 23], [-10, 30], [-6, 35], [10, 37], [11, 33], [20, 31], [32, 31], [37, 20], [43, 11], [51, 12], [41, -2], [40, -15], [33, -25], [27, -34], [18, -34], [12, -17], [13, -5], [9, 4], [-7, 4], [-13, 9]],
+  [[-9, 37], [-9, 43], [-1, 44], [-4, 48], [3, 51], [8, 54], [9, 57], [12, 54], [21, 55], [23, 59], [30, 60], [22, 60], [21, 63], [25, 65], [18, 62], [16, 57], [12, 56], [5, 59], [6, 63], [15, 69], [27, 71], [41, 67], [60, 69], [60, 45], [48, 42], [41, 41], [28, 41], [23, 37], [19, 42], [13, 45], [18, 40], [15, 38], [9, 44], [3, 43], [-1, 37], [-5, 36]],
+  [[-5, 50], [1, 51], [0, 54], [-2, 58], [-5, 58], [-3, 54]],
+  [[-10, 52], [-6, 52], [-6, 55], [-9, 54]],
+  [[-24, 65], [-14, 64.5], [-16, 66.5], [-22, 66.5]],
+  [[35, 31], [36, 36], [28, 37], [28, 41], [48, 42], [60, 45], [60, 25], [52, 25], [57, 18], [44, 13]],
+];
+const inside = (x: number, y: number, poly: P[]) =>
+  poly.reduce((hit, [x1, y1], i) => {
+    const [x2, y2] = poly[(i + 1) % poly.length]!;
+    return y1 > y !== y2 > y && x < ((x2 - x1) * (y - y1)) / (y2 - y1) + x1 ? !hit : hit;
+  }, false);
+
+const R = 210, CX = 320, CY = 250, rad = Math.PI / 180;
+const LON = -56, LAT = 26; // The point of the globe facing the reader.
+/** Longitude/latitude to picture position; `lift` raises it off the surface; z < 0 is the far side. */
+const project = (lon: number, lat: number, lift = 1) => {
+  const l = (lon - LON) * rad, p = lat * rad, t = LAT * rad;
+  return {
+    x: CX + R * lift * Math.cos(p) * Math.sin(l),
+    y: CY - R * lift * (Math.cos(t) * Math.sin(p) - Math.sin(t) * Math.cos(p) * Math.cos(l)),
+    z: Math.sin(t) * Math.sin(p) + Math.cos(t) * Math.cos(p) * Math.cos(l),
+  };
+};
+
+// Evenly spread points over the sphere, kept where there is land facing the reader.
+const N = 5200;
+let dots = "";
+for (let i = 0; i < N; i++) {
+  const lat = Math.asin(1 - (2 * i + 1) / N) / rad;
+  const lon = ((i * 137.50776) % 360) - 180;
+  const { x, y, z } = project(lon, lat);
+  if (z > 0.08 && LAND.some((poly) => inside(lon, lat, poly))) dots += `M${x.toFixed(1)} ${y.toFixed(1)}h0`;
+}
+
+// Routes between unnamed places, so the picture makes no claim about where clients are.
+const route = ([lon1, lat1]: P, [lon2, lat2]: P) =>
+  Array.from({ length: 41 }, (_, i) => {
+    const t = i / 40;
+    const { x, y } = project(lon1 + (lon2 - lon1) * t, lat1 + (lat2 - lat1) * t, 1 + 0.28 * Math.sin(Math.PI * t));
+    return `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`;
+  }).join("");
+const PLACES: P[] = [[-98, 40], [8, 48], [-55, -12], [20, 5]];
+const [a, b, c, d] = PLACES as [P, P, P, P];
+const routes = [[route(a, b), "var(--color-gold)"], [route(c, b), "var(--color-coral)"], [route(a, c), "var(--color-sky)"], [route(c, d), "var(--color-gold)"]];
+---
+
+<svg viewBox="0 0 640 500" class="h-auto w-full" role="img" aria-label="A globe with printed pages, a poster and a brochure travelling around it">
+  <circle cx={CX} cy={CY} r={R + 26} fill="var(--color-sky)" />
+  <circle cx={CX} cy={CY} r={R} fill="var(--color-navy)" />
+  <path d={dots} stroke="#8fb6e4" stroke-width="4.4" stroke-linecap="round" />
+  <g fill="none" stroke-width="2.5" stroke-linecap="round">
+    {routes.map(([path, color]) => <path d={path} stroke={color} />)}
+  </g>
+  {PLACES.map(([lon, lat]) => { const p = project(lon, lat); return <circle cx={p.x} cy={p.y} r="6" fill="#fff" stroke="var(--color-coral)" stroke-width="3" />; })}
+
+  {/* Newspaper page */}
+  <g transform="translate(14 150) rotate(-9)">
+    <rect width="122" height="158" fill="#fff" stroke="#c9d3de" />
+    <rect x="12" y="13" width="98" height="13" fill="var(--color-navy)" />
+    <rect x="12" y="35" width="60" height="46" fill="var(--color-blue)" />
+    <path d="M80 38h30M80 47h30M80 56h30M80 65h30M80 74h22M12 94h44M12 103h44M12 112h44M12 121h44M12 130h44M12 139h30M66 94h44M66 103h44M66 112h44M66 121h44M66 130h44M66 139h36" stroke="#b4c0cd" stroke-width="3" />
+  </g>
+  {/* Poster */}
+  <g transform="translate(494 58) rotate(8)">
+    <rect width="112" height="150" fill="var(--color-plum)" />
+    <circle cx="70" cy="92" r="33" fill="var(--color-coral)" />
+    <path d="M0 122q30-24 58-4t54-8v40H0z" fill="var(--color-gold)" />
+    <path d="M13 20h62M13 36h40" stroke="#fff" stroke-width="8" />
+  </g>
+  {/* Folded brochure */}
+  <g transform="translate(470 334) rotate(-5)">
+    <path d="M0 8 46 0v104L0 112z" fill="var(--color-gold)" />
+    <path d="M46 0 92 8v104l-46-8z" fill="#fff" stroke="#c9d3de" />
+    <path d="M92 8l46-8v104l-46 8z" fill="var(--color-coral)" />
+    <path d="M56 24l26 4M56 36l26 4M56 48l26 4M56 60l18 3" stroke="#b4c0cd" stroke-width="3" />
+    <path d="M10 28l26-4M102 28l26-4" stroke="var(--color-navy)" stroke-width="6" />
+  </g>
+</svg>

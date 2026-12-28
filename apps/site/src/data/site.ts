@@ -223,9 +223,6 @@ export const REMOTE_TOOLS = [
   { icon: "check", name: "Digital proofing", text: "Proofs and revision cycles." },
 ] as const;
 
-/** Rendered inside <Tbc> until confirmed. */
-export const REGIONS = ["United States", "United Kingdom & Ireland", "Europe", "Asia-Pacific", "Middle East"];
-
 export const WHY = [
   "One partner across publication, print and digital design",
   "Specialist support for newspapers, magazines and publications",

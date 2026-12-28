@@ -1,38 +1,51 @@
 ---
+/** The closing "Discuss a project" block, drawn as a printer's job ticket with a tear-off stub. */
 import Button from "./Button.astro";
 import Heading from "./Heading.astro";
 import Tbc from "./Tbc.astro";
 import { EMAIL } from "../data/site.ts";
 ---
 
-<section data-theme="white" class="cta pb-[var(--section-pad)]" aria-label="Discuss a project">
+<section data-theme="sky" class="py-[var(--section-pad)]" aria-label="Discuss a project">
   <div class="container-page">
-    <div data-theme="navy" class="cta-glow relative grid items-center gap-10 overflow-hidden rounded-[2rem] px-6 py-14 md:px-14 lg:grid-cols-12 lg:py-18" data-reveal>
-      <div class="lg:col-span-7">
-        <Heading text="Tell us what you need. We'll come back with a clear scope." highlight="clear scope" />
-        <p class="mt-5 mb-8 max-w-[52ch] text-lead text-subtle">Share your formats, volumes and deadlines — for a single project, overflow support or an ongoing partnership.</p>
+    <div class="ticket grid lg:grid-cols-[1fr_25rem]" data-reveal>
+      <div data-theme="navy" class="rounded-t-md px-6 py-12 sm:px-10 lg:rounded-l-md lg:rounded-tr-none lg:p-14">
+        <div class="swatches mb-8 flex" aria-hidden="true"><i class="bg-plum"></i><i class="bg-coral"></i><i class="bg-gold"></i><i class="bg-blue"></i><i class="bg-sky"></i></div>
+        <Heading text="Tell us what you need. We'll come back with a clear scope." />
+        <p class="mt-5 mb-9 max-w-[52ch] text-lead text-subtle">Share your formats, volumes and deadlines — for a single project, overflow support or an ongoing partnership.</p>
         <div class="flex flex-wrap items-center gap-x-5 gap-y-3">
           <Button href="/contact" size="lg">Discuss a project</Button>
           <span class="text-small text-subtle">or email <a href={`mailto:${EMAIL}`} class="font-semibold text-link underline-offset-4 hover:underline"><Tbc note="Public email — to be confirmed">{EMAIL}</Tbc></a></span>
         </div>
       </div>
-      <ul class="grid gap-3 rounded-xl border border-white/15 bg-white/[0.06] p-7 text-body font-semibold text-white lg:col-span-5">
-        <li>✓ <Tbc>Reply within 24 hours</Tbc></li>
-        <li>✓ <Tbc>NDA available for every engagement</Tbc></li>
-        <li>✓ Scope, schedule and revisions agreed up front</li>
-        <li>✓ Work delivered under your brand</li>
-      </ul>
+      <dl class="stub relative flex flex-col justify-center rounded-b-md bg-gold px-6 py-10 text-navy sm:px-10 lg:rounded-r-md lg:rounded-bl-none">
+        <div><dt>Reply</dt><dd><Tbc>Within 24 hours</Tbc></dd></div>
+        <div><dt>NDA</dt><dd><Tbc>Available for every engagement</Tbc></dd></div>
+        <div><dt>Agreed up front</dt><dd>Scope, schedule and revisions</dd></div>
+        <div><dt>Delivered</dt><dd>Under your brand</dd></div>
+      </dl>
     </div>
   </div>
 </section>
 
 <style>
-  /* A white section above already leaves the space */
-  :global([data-theme="offwhite"]) + .cta { padding-top: var(--section-pad); }
-  .cta-glow {
-    background:
-      radial-gradient(50% 80% at 100% 0%, rgb(224 133 106 / 0.32), transparent 70%),
-      radial-gradient(50% 80% at 0% 100%, rgb(52 120 200 / 0.45), transparent 70%),
-      var(--color-navy);
+  .swatches i { width: 1.375rem; height: 1.375rem; }
+  .stub > div { padding-block: 1rem; border-bottom: 1px solid rgb(29 64 104 / 0.3); }
+  .stub > div:last-child { border: 0; }
+  dt { font-size: 0.875rem; }
+  dd { font-size: 1.125rem; font-weight: 600; }
+  .stub :global(.tbc) { color: inherit; background: rgb(255 255 255 / 0.3); border-color: currentcolor; }
+
+  /* The perforation, with a punched hole at each end. It runs across on phones and down on wide screens. */
+  .stub { border-top: 3px dashed var(--color-sky); background-clip: border-box; }
+  .stub::before,
+  .stub::after { content: ""; position: absolute; top: -1rem; width: 1.75rem; height: 1.75rem; border-radius: 50%; background: var(--color-sky); }
+  .stub::before { left: -0.875rem; }
+  .stub::after { right: -0.875rem; }
+  @media (width >= 64rem) {
+    .stub { border-top: 0; border-left: 3px dashed var(--color-sky); }
+    .stub::before,
+    .stub::after { left: -1rem; right: auto; top: -0.875rem; }
+    .stub::after { top: auto; bottom: -0.875rem; }
   }
 </style>

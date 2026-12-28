@@ -1,6 +1,5 @@
 ---
-import Icon from "./Icon.astro";
-
+/** A plain list with a thin rule between items. */
 interface Props {
   items: string[];
   class?: string;
@@ -8,13 +7,6 @@ interface Props {
 const { items, class: extra } = Astro.props;
 ---
 
-<ul class:list={["grid gap-3", extra]}>
-  {
-    items.map((t) => (
-      <li class="flex gap-3 text-body">
-        <span class="bg-warm mt-0.5 grid size-5 shrink-0 place-items-center rounded-full text-white" aria-hidden="true"><Icon name="check" size={12} /></span>
-        <span>{t}</span>
-      </li>
-    ))
-  }
+<ul class:list={["divide-y divide-line border-y border-line text-body", extra]}>
+  {items.map((t) => <li class="py-3">{t}</li>)}
 </ul>

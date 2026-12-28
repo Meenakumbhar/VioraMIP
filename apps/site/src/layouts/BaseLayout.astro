@@ -23,13 +23,15 @@ const fullTitle = title === "Home" ? "Viora Memories in Prints — Creative Desi
     <meta name="description" content={description} />
     {noindex ? <meta name="robots" content="noindex, nofollow" /> : <link rel="canonical" href={canonical} />}
     <link rel="preload" href={fontLatin} as="font" type="font/woff2" crossorigin />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.png" type="image/png" />
     <meta name="theme-color" content="#FFFFFF" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
     <meta property="og:site_name" content="Viora Memories in Prints" />
+    <meta property="og:image" content={new URL("/share.png", canonical).href} />
+    <meta property="og:image:alt" content="Viora Memories in Prints, design studio" />
     <slot name="head" />
   </head>
   <body>

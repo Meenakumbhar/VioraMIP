@@ -21,12 +21,12 @@ pnpm dev:site          # http://localhost:4321
 pnpm dev:dashboard     # http://localhost:5173
 pnpm dev:api           # http://localhost:8787, needed for Sign in with Google (needs .env)
 pnpm --filter @viora/api migrate         # creates missing tables in Neon, never deletes
-pnpm --filter @viora/api check:services  # checks the keys in .env, read-only
+pnpm --filter @viora/api check:services  # checks the keys in .env
 ```
 
 **Dashboard demo:** runs on fictional demo data in the browser (no backend). Sign in with a demo persona on the login page; open a second browser tab as another persona to see both sides (data is shared between tabs, sign-in is per tab). "Reset demo data" in the sidebar restores the starting state. When the backend exists, build with `VITE_API_MOCKING=false` and the app calls `/api/v1` instead.
 
-**Public quote form:** with no `PUBLIC_ENQUIRY_ENDPOINT`, a production build opens the visitor's email app with the enquiry filled in; in dev it just simulates success.
+**Public quote form:** posts to `/api/public/v1/enquiries` on the site's own address. The API emails it to `STUDIO_ENQUIRIES_EMAIL` and stores nothing. In dev, run `pnpm dev:api` too: a test inquiry sends a real email. If sending fails, the visitor is offered an email with their answers filled in.
 
 ## Verify (same as CI)
 

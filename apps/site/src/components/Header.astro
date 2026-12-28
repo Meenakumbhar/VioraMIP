@@ -29,14 +29,14 @@ const MENU: { groups: Group[] }[] = [
   },
 ];
 const current = (href: string) => (path === href || path.startsWith(href + "/") ? "page" : undefined);
-const link = "rounded-sm py-2 text-small font-semibold text-heading underline-offset-8 hover:underline aria-[current=page]:underline";
+const link = "whitespace-nowrap rounded-sm py-2 text-small font-semibold text-heading underline-offset-8 hover:underline aria-[current=page]:underline";
 ---
 
 <header data-theme="white" class="sticky top-0 z-50 border-b border-line">
-  <div class="container-page flex h-16 items-center justify-between gap-6 lg:h-[72px]">
+  <div class="container-page flex h-[72px] items-center justify-between gap-6 lg:h-[88px]">
     <Logo />
 
-    <nav aria-label="Main" class="hidden items-center gap-7 self-stretch lg:flex">
+    <nav aria-label="Main" class="hidden items-center gap-5 self-stretch lg:flex xl:gap-7">
       <div class="group flex items-center self-stretch">
         <a href="/services" class:list={[link, "inline-flex items-center gap-1"]} aria-current={current("/services")}>
           Services <Icon name="chevron-down" size={16} class="transition-transform duration-[var(--duration-micro)] group-hover:rotate-180 group-focus-within:rotate-180" />
@@ -90,7 +90,7 @@ const link = "rounded-sm py-2 text-small font-semibold text-heading underline-of
         <Icon name="menu" size={24} class="group-open:hidden" />
         <Icon name="close" size={24} class="hidden group-open:block" />
       </summary>
-      <div data-theme="white" class="fixed inset-x-0 top-16 bottom-0 flex flex-col overflow-y-auto border-t border-line">
+      <div data-theme="white" class="fixed inset-x-0 top-[72px] bottom-0 flex flex-col overflow-y-auto border-t border-line">
         <nav aria-label="Main" class="container-page flex-1 py-6">
           <details class="group/svc border-b border-line" open={current("/services") === "page"}>
             <summary class="flex cursor-pointer list-none items-center justify-between py-4 text-h4 font-semibold text-heading [&::-webkit-details-marker]:hidden">

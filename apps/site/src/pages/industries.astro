@@ -1,4 +1,7 @@
 ---
+import HeroVideo from "../components/HeroVideo.astro";
+import still from "../assets/video/industries.webp";
+import video from "../assets/video/industries.mp4?url";
 import PageLayout from "../layouts/PageLayout.astro";
 import Chip from "../components/Chip.astro";
 import CtaBand from "../components/CtaBand.astro";
@@ -16,7 +19,9 @@ import { DECISION_MAKERS, INDUSTRIES, byKey } from "../data/site.ts";
     highlight="keep pages moving"
     lead="The industries we support — each with its own deadlines, formats and quality standards. Newspaper publishers and commercial printers are our core focus."
     crumbs={[{ href: "/", label: "Home" }, { label: "Industries" }]}
-  />
+  >
+    <HeroVideo slot="background" background="side" video={video} still={still} />
+  </PageHero>
 
   <Section theme="white">
     <SectionHead folio="Who we work with" title="Priority industries" />

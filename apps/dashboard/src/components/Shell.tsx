@@ -1,6 +1,7 @@
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { can } from "@viora/contracts";
+import logo from "@viora/tokens/logo.webp";
 import { useEffect, useState, type FormEvent } from "react";
 import { logout, resetDemo, useClient, useJob, useJobs, useMe, useNotifications } from "../api.ts";
 import { MOCKING } from "../lib/http.ts";
@@ -106,13 +107,8 @@ export function Shell() {
         aria-label="Sidebar"
         onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
       >
-        <Link to="/" className="mb-5 flex items-center gap-2.5 px-2 text-navy">
-          <span className="block size-6 -rotate-[20deg] rounded-[50%_0_50%_0] bg-[linear-gradient(135deg,#5e2a84,#e0856a_60%,#e4a85c)]" aria-hidden="true" />
-          <span className="text-small leading-tight font-semibold">
-            Viora
-            <br />
-            Memories in Prints
-          </span>
+        <Link to="/" className="mb-5 self-start px-2">
+          <img src={logo} width={501} height={256} alt="Viora Memories in Prints, overview" className="h-20 w-auto" />
         </Link>
         <p className="mb-3 flex items-center gap-2.5 rounded-md border border-rule bg-white px-2.5 py-2 text-small font-semibold text-navy">
           <span className="grid size-6 place-items-center rounded-sm bg-navy text-[0.625rem] font-bold text-white" aria-hidden="true">

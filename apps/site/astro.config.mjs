@@ -20,6 +20,8 @@ export default defineConfig({
   ],
   vite: {
     plugins: [tailwindcss()],
+    // The quote form posts to the site's own address, as on the live site
+    server: { proxy: { "/api": "http://localhost:8787" } },
     build: {
       // Keep scripts as external files so the CSP can stay `script-src 'self'` (blueprint 05 §5).
       assetsInlineLimit: 0,

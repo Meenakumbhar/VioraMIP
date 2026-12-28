@@ -2,13 +2,12 @@
 import PageLayout from "../layouts/PageLayout.astro";
 import CtaBand from "../components/CtaBand.astro";
 import Folio from "../components/Folio.astro";
+import GlobeArt from "../components/GlobeArt.astro";
 import Heading from "../components/Heading.astro";
-import Icon from "../components/Icon.astro";
 import PageHero from "../components/PageHero.astro";
 import Section from "../components/Section.astro";
 import SectionHead from "../components/SectionHead.astro";
-import Tbc from "../components/Tbc.astro";
-import { PILLARS, REGIONS, WHY } from "../data/site.ts";
+import { PILLARS, WHY } from "../data/site.ts";
 ---
 
 <PageLayout title="About" description="Viora Memories in Prints is a Managing Director-led creative design studio supporting publishers, printers, agencies and businesses internationally.">
@@ -65,16 +64,13 @@ import { PILLARS, REGIONS, WHY } from "../data/site.ts";
   </Section>
 
   <Section theme="offwhite">
-    <div class="grid gap-10 lg:grid-cols-12" data-reveal>
+    <div class="grid items-center gap-10 lg:grid-cols-12" data-reveal>
       <div class="lg:col-span-5">
         <Folio>Global delivery</Folio>
         <Heading text="International clients. One connected team." />
-        <p class="mt-5 text-lead text-subtle">Our <Tbc>India-based</Tbc> team collaborates remotely with clients in the United States, the United Kingdom and other international markets.</p>
+        <p class="mt-5 text-lead text-subtle">Our team works remotely with clients globally, from the first brief to the final files.</p>
       </div>
-      <ul class="flex flex-wrap content-start gap-2.5 lg:col-span-7">
-        {REGIONS.map((r) => <li class="inline-flex h-10 items-center gap-2 rounded-pill border border-line bg-card px-4 font-semibold text-heading"><Icon name="globe" size={16} class="text-blue" /><Tbc note="Regions served — to be confirmed">{r}</Tbc></li>)}
-        <li class="inline-flex h-10 items-center px-2 text-subtle">and other international markets</li>
-      </ul>
+      <div class="mx-auto w-full max-w-xl lg:col-span-7"><GlobeArt /></div>
     </div>
   </Section>
 

@@ -1,7 +1,10 @@
 ---
+import HeroVideo from "../components/HeroVideo.astro";
+import still from "../assets/video/how-we-work.webp";
+import video from "../assets/video/how-we-work.mp4?url";
 import PageLayout from "../layouts/PageLayout.astro";
 import Card from "../components/Card.astro";
-import Checklist from "../components/Checklist.astro";
+import RuledList from "../components/RuledList.astro";
 import CtaBand from "../components/CtaBand.astro";
 import Faq from "../components/Faq.astro";
 import Folio from "../components/Folio.astro";
@@ -21,7 +24,9 @@ import { FAQ_GROUPS, PRINCIPLES, REMOTE_TOOLS, STEPS } from "../data/site.ts";
     highlight="final files"
     lead="A structured workflow that makes outside design support easy to start, manage and scale."
     crumbs={[{ href: "/", label: "Home" }, { label: "How we work" }]}
-  />
+  >
+    <HeroVideo slot="background" background="side" video={video} still={still} />
+  </PageHero>
 
   <Section theme="white">
     <SectionHead folio="The workflow" title="Six steps, every project" />
@@ -69,7 +74,7 @@ import { FAQ_GROUPS, PRINCIPLES, REMOTE_TOOLS, STEPS } from "../data/site.ts";
         <Folio>Commercial principles</Folio>
         <Heading text="Clear terms before work begins." />
       </div>
-      <Checklist items={PRINCIPLES} class="lg:col-span-7" />
+      <RuledList items={PRINCIPLES} class="lg:col-span-7" />
     </div>
   </Section>
 

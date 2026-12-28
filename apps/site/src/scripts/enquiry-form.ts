@@ -3,7 +3,7 @@
  * Without JS the form still validates natively; submission needs JS (the page shows the email fallback).
  */
 import type { EnquiryRequest } from "@viora/contracts";
-import { submitEnquiry } from "../lib/enquiry-service.ts";
+import { mailtoFor, submitEnquiry } from "../lib/enquiry-service.ts";
 
 const form = document.querySelector<HTMLFormElement>("#enquiry");
 if (form) {
@@ -41,16 +41,12 @@ if (form) {
     submit.disabled = true;
     status.textContent = "Sending…";
     try {
-      const r = await submitEnquiry(data);
-      if (r.viaEmail) {
-        submit.disabled = false;
-        status.textContent = "Your email app has opened with your inquiry filled in — press Send there to finish.";
-        return;
-      }
+      await submitEnquiry(data);
       location.assign("/contact/thank-you");
     } catch {
       submit.disabled = false;
-      status.textContent = "Sorry — that didn't send. Please try again, or email us directly.";
+      const link = Object.assign(document.createElement("a"), { href: mailtoFor(data), textContent: "send it by email", className: "text-link underline underline-offset-4" });
+      status.replaceChildren("Sorry, that didn't send. Please try again, or ", link, ". Your answers are already filled in.");
     }
   });
 }

@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { EnquiryRequest } from "../packages/contracts/src/enquiry.ts";
 
 const SITE = "http://localhost:4400";
 const DASH = "http://localhost:5400";
@@ -7,6 +8,8 @@ const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 async function scan(page: Page, label: string) {
   await page.waitForLoadState("networkidle");
+  // Off-screen sections skip rendering (content-visibility), and axe sometimes read them before they were styled.
+  await page.addStyleTag({ content: "main > section { content-visibility: visible !important; }" });
   const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   const report = violations.map((v) => `${v.id} (${v.impact}): ${v.help}\n    ${v.nodes.slice(0, 3).map((n) => `${n.target.join(" ")} — ${n.failureSummary?.split("\n").pop()?.trim()} — ${n.html.slice(0, 120)}`).join("\n    ")}`);
   expect(report, `${label} has axe violations`).toEqual([]);
@@ -36,11 +39,90 @@ test("home: the newspaper page builds as you scroll, and is finished without mot
   await expect.poll(opacity).toBe(1);
 });
 
+test("pictures: scroll inside their box to show the cropped part, and stay still without motion", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const path of ["/", "/services", "/white-label"]) {
+    await page.goto(SITE + path);
+    const pictures = page.locator("img.pan");
+    for (let i = 0; i < (await pictures.count()); i++) {
+      const picture = pictures.nth(i);
+      const at = async (edge: "enter" | "leave") => {
+        // Twice: sections above get their real height only once they have been near the screen.
+        for (let n = 0; n < 2; n++) {
+          await picture.evaluate((e, edge) => { const r = e.getBoundingClientRect(); scrollBy({ top: edge === "enter" ? r.bottom - innerHeight : r.top - 88, behavior: "instant" }); }, edge);
+          await page.waitForTimeout(80);
+        }
+      };
+      const y = () => picture.evaluate((e) => parseFloat(getComputedStyle(e).objectPosition.split(" ")[1]!));
+      await at("enter");
+      await expect.poll(y, `${path} picture ${i} starts near the top`).toBeLessThan(25);
+      await at("leave");
+      await expect.poll(y, `${path} picture ${i} ends lower down`).toBeGreaterThan(48);
+    }
+  }
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect(await page.locator("img.pan").first().evaluate((e) => getComputedStyle(e).animationName)).toBe("none");
+});
+
+test("quote form: sends the answers, and offers email when sending fails", async ({ page }) => {
+  let status = 500;
+  let got: Record<string, unknown> = {};
+  await page.route("**/api/public/v1/enquiries", (r) => {
+    got = r.request().postDataJSON();
+    return r.fulfill({ status, json: { id: "1", receivedAt: new Date().toISOString() } });
+  });
+  await page.goto(SITE + "/contact");
+  await page.getByLabel(/^Full name/).fill("Ada Reed");
+  await page.getByLabel(/^Work email/).fill("ada@example.test");
+  await page.getByRole("textbox", { name: /^Company/ }).fill("Reed Press");
+  await page.getByLabel(/^Country/).selectOption("US");
+  await page.locator("input[name=organisationType][value=commercial_printer]").check({ force: true });
+  await page.locator("input[name=services][value=print_marketing]").check({ force: true });
+  await page.getByLabel(/^Tell us about the work/).fill("Two brochures a month, 16 pages each.");
+  await page.locator("input[name=consent]").check();
+  const send = page.getByRole("button", { name: "Send inquiry" });
+  await send.click();
+  await expect(page.getByRole("link", { name: "send it by email" })).toHaveAttribute("href", /^mailto:.*Two%20brochures/);
+  await scan(page, "quote form after a failure");
+  status = 202;
+  await send.click();
+  await page.waitForURL("**/contact/thank-you");
+  expect(EnquiryRequest.safeParse(got).success).toBe(true);
+});
+
 const signIn = async (page: Page, name: string) => {
   await page.goto(DASH + "/login");
   await page.getByRole("button", { name: new RegExp(name) }).click();
   await page.waitForURL(DASH + "/");
 };
+
+test("banner videos: play, pause, fit the phone, and wait for people who want less motion", async ({ page }) => {
+  const asked: string[] = [];
+  page.on("request", (r) => r.url().endsWith(".mp4") && asked.push(r.url()));
+  const playing = () => page.locator(".hero-video video").evaluate((v: HTMLVideoElement) => !v.paused && v.currentTime > 0);
+  for (const path of ["/", "/industries", "/how-we-work"]) {
+    await page.goto(SITE + path);
+    await page.locator(".hero-video button").scrollIntoViewIfNeeded();
+    await expect.poll(playing, path).toBe(true);
+    await page.getByRole("button", { name: "Pause video" }).click();
+    await expect(page.getByRole("button", { name: "Play video" })).toBeVisible();
+    expect(await playing()).toBe(false);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(SITE + "/");
+  await page.locator(".hero-video button").scrollIntoViewIfNeeded();
+  await expect.poll(playing).toBe(true);
+  expect(asked.at(-1)).toContain("home-tall");
+
+  asked.length = 0;
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(SITE + "/industries");
+  await page.locator(".hero-video button").scrollIntoViewIfNeeded();
+  await page.waitForTimeout(500);
+  expect(asked).toEqual([]);
+  await page.getByRole("button", { name: "Play video" }).click();
+  await expect.poll(playing).toBe(true);
+});
 
 test("dashboard login", async ({ page }) => {
   await page.goto(DASH + "/login");

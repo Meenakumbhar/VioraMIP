@@ -5,6 +5,11 @@ import Chip from "../components/Chip.astro";
 import CtaBand from "../components/CtaBand.astro";
 import FeatureStack from "../components/FeatureStack.astro";
 import Folio from "../components/Folio.astro";
+import HeroVideo from "../components/HeroVideo.astro";
+import still from "../assets/video/home.webp";
+import video from "../assets/video/home.mp4?url";
+import tallStill from "../assets/video/home-tall.webp";
+import tallVideo from "../assets/video/home-tall.mp4?url";
 import Heading from "../components/Heading.astro";
 import Section from "../components/Section.astro";
 import SectionHead from "../components/SectionHead.astro";
@@ -30,37 +35,27 @@ const facts = [
 ---
 
 <PageLayout title="Home" description="A global creative design partner for publishers, printers, agencies and businesses — publication design, print artwork, digital campaigns and white-label design support.">
-  <section data-theme="offwhite" class="overflow-hidden pt-16 lg:pt-24" aria-labelledby="home-title">
-    <div class="container-page text-center">
-      <div class="hero-fade flex justify-center"><Folio>Global creative design partner</Folio></div>
-      <div class="hero-rise" style="--d: 60ms">
-        <Heading as="h1" id="home-title" size="display" text="Creative design support that moves your business forward" class="mx-auto max-w-none! text-balance text-[clamp(2rem,0.9rem+3.5vw,4.25rem)]! leading-[1.05]! font-normal! uppercase tracking-[-0.03em]!" />
-      </div>
-      <p class="hero-fade mx-auto mt-8 max-w-[48ch] text-body text-subtle" style="--d: 220ms">A global creative design partner for publishers, printers, agencies and businesses. From publications and print artwork to digital campaigns and white-label design support, we help your team deliver more without adding to its workload.</p>
-      <div class="hero-fade mt-9 flex flex-wrap justify-center gap-4" style="--d: 340ms">
-        <Button href="/contact" size="lg" class="bg-navy! hover:bg-navy-700!">Discuss a project</Button>
-        <Button href="/services" variant="secondary" size="lg" arrow>Explore services</Button>
-      </div>
-      <ul class="hero-fade mt-7 flex flex-wrap justify-center gap-x-6 gap-y-2 text-small text-subtle" style="--d: 420ms">
-        <li>✓ <Tbc>Reply within 24 hours</Tbc></li>
-        <li>✓ <Tbc>NDA available</Tbc></li>
-      </ul>
-    </div>
-    <div class="hero-fade mx-auto mt-16 grid gap-4 px-4 pb-16 sm:px-8 lg:mt-20 lg:grid-cols-[1.4fr_1fr_1.08fr_1.1fr] lg:grid-rows-[340px_280px] max-lg:grid-cols-2" style="--d: 480ms">
-      <ServiceImage service="A" n={1} height={340} scaleHeight={280} priority class="max-lg:h-[220px]! max-lg:text-[9px]!" />
-      <ServiceImage service="F" n={2} height={636} scaleHeight={270} class="lg:row-span-2 max-lg:h-[220px]! max-lg:text-[11px]!" />
-      <ServiceImage service="B" n={3} height={340} class="max-lg:h-[220px]! max-lg:text-[11px]!" />
-      <ServiceImage service="C" n={4} height={340} scaleHeight={290} class="max-lg:h-[220px]! max-lg:text-[11px]!" />
-      <ServiceImage service="G" n={5} height={280} class="max-lg:h-[220px]! max-lg:text-[11px]!" />
-      <div class="grid gap-4 lg:col-span-2 lg:grid-cols-[1fr_1.5fr] max-lg:contents">
-        <ServiceImage service="E" n={6} height={280} class="max-lg:h-[220px]! max-lg:text-[11px]!" />
-        <ServiceImage service="D" n={7} height={280} class="max-lg:col-span-2 max-lg:h-[220px]! max-lg:text-[11px]!" />
+  <section data-theme="offwhite" class="overflow-clip" aria-labelledby="home-title">
+    <!-- The video fills this block behind the words; on smaller screens its designs play in the space under them. -->
+    <div class="relative pt-16 pb-[min(88vw,30rem)] lg:pt-24 lg:pb-36">
+      <HeroVideo background="full" video={video} still={still} phone={{ video: tallVideo, still: tallStill }} />
+      <div class="container-page relative text-center">
+        <div class="hero-fade flex justify-center"><Folio>Global creative design partner</Folio></div>
+        <div class="hero-rise" style="--d: 60ms">
+          <Heading as="h1" id="home-title" size="display" text="Creative design support that moves your business forward" class="mx-auto max-w-none! text-balance text-[clamp(2rem,0.9rem+3.5vw,4.25rem)]! leading-[1.05]! font-normal! uppercase tracking-[-0.03em]!" />
+        </div>
+        <p class="hero-fade mx-auto mt-8 max-w-[48ch] text-body text-subtle" style="--d: 220ms">A global creative design partner for publishers, printers, agencies and businesses. From publications and print artwork to digital campaigns and white-label design support, we help your team deliver more without adding to its workload.</p>
+        <div class="hero-fade mt-9 flex flex-wrap justify-center gap-4" style="--d: 340ms">
+          <Button href="/contact" size="lg" class="bg-navy! hover:bg-navy-700!">Discuss a project</Button>
+          <Button href="/services" variant="secondary" size="lg" arrow>Explore services</Button>
+        </div>
+        <ul class="hero-fade mt-7 flex justify-center divide-x divide-line text-small text-subtle" style="--d: 420ms">
+          <li class="px-4"><Tbc>Reply within 24 hours</Tbc></li>
+          <li class="px-4"><Tbc>NDA available</Tbc></li>
+        </ul>
       </div>
     </div>
-  </section>
-
-  <section data-theme="offwhite" class="pb-14" aria-label="Who we support">
-    <div class="container-page"><div class="flex flex-col items-start gap-4 border-t border-line pt-7 md:flex-row md:items-center md:gap-2.5">
+    <div class="container-page pb-12"><div class="flex flex-col items-start gap-4 border-t border-line pt-7 md:flex-row md:items-center md:gap-2.5">
       <span class="mr-3 shrink-0 text-folio font-semibold text-subtle uppercase">Supporting —</span>
       <div class="marquee min-w-0 flex-1" data-marquee>
         <div class="marquee-track pr-2.5">
@@ -69,6 +64,17 @@ const facts = [
         </div>
       </div>
     </div></div>
+    <div class="grid gap-4 px-4 pb-16 sm:px-8 lg:grid-cols-[1.4fr_1fr_1.08fr_1.1fr] lg:grid-rows-[340px_280px] max-lg:grid-cols-2" data-reveal>
+      <ServiceImage service="A" n={1} height={340} class="max-lg:h-[220px]!" />
+      <ServiceImage service="F" n={2} height={636} class="lg:row-span-2 max-lg:h-[220px]!" />
+      <ServiceImage service="B" n={3} height={340} class="max-lg:h-[220px]!" />
+      <ServiceImage service="C" n={4} height={340} class="max-lg:h-[220px]!" />
+      <ServiceImage service="G" n={5} height={280} class="max-lg:h-[220px]!" />
+      <div class="grid gap-4 lg:col-span-2 lg:grid-cols-[1fr_1.5fr] max-lg:contents">
+        <ServiceImage service="E" n={6} height={280} class="max-lg:h-[220px]!" />
+        <ServiceImage service="D" n={7} height={280} class="max-lg:col-span-2 max-lg:h-[220px]!" />
+      </div>
+    </div>
   </section>
 
   <section data-theme="white" aria-label="Viora at a glance" class="pt-[var(--section-pad)]">

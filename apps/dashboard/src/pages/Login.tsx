@@ -1,3 +1,4 @@
+import logo from "@viora/tokens/logo.webp";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
@@ -53,14 +54,8 @@ export default function Login() {
       <section className="login-art sticky top-0 hidden h-svh min-h-[40rem] flex-col justify-between overflow-hidden p-14 lg:flex">
         <span className="login-leaf -right-[22%] -bottom-[14%] w-[62%] bg-plum/12" aria-hidden="true" />
         <span className="login-leaf -right-[28%] -bottom-[24%] w-[62%] bg-coral/25" style={{ animationDelay: "150ms" }} aria-hidden="true" />
-        <LoginDoodle className="login-doodle absolute right-6 bottom-6 w-36 xl:right-10 xl:bottom-10 xl:w-72" />
-        <p className="relative flex text-navy items-center gap-2.5">
-          <span className="block size-7 -rotate-[20deg] rounded-[50%_0_50%_0] bg-[linear-gradient(135deg,#5e2a84,#e0856a_60%,#e4a85c)]" aria-hidden="true" />
-          <span className="leading-none">
-            <span className="block text-[0.625rem] font-semibold tracking-[0.14em] uppercase opacity-75">Viora</span>
-            <span className="block font-bold">Memories in Prints</span>
-          </span>
-        </p>
+        <LoginDoodle className="login-doodle absolute right-10 bottom-10 hidden w-44 xl:block 2xl:w-72" />
+        <img src={logo} width={501} height={256} alt="Viora Memories in Prints" className="relative h-28 w-auto self-start" />
         <div className="relative">
           <p className="mb-4 flex items-center gap-2.5 text-xs text-navy font-semibold tracking-[0.12em] uppercase">
             <span className="h-[3px] w-6 rounded-sm bg-blue" aria-hidden="true" />
@@ -81,6 +76,7 @@ export default function Login() {
 
       <section className="grid place-items-center bg-offwhite p-6">
         <div className="w-full max-w-sm rounded-md border border-rule bg-white p-8 shadow-1">
+          <img src={logo} width={501} height={256} alt="Viora Memories in Prints" className="mb-6 h-24 w-auto lg:hidden" />
           <h2 className="text-2xl font-bold text-navy">Sign In</h2>
           <p className="mt-1 mb-6 text-small text-muted">Use the email your Viora contact invited.</p>
           <FormError error={google.error ?? (error ? new Error(googleError(error)) : null)} />

@@ -1,0 +1,111 @@
+<!doctype html><meta charset="utf-8"><style>
+@font-face{font-family:Inter;src:url(inter.woff2);font-weight:100 900}
+*{box-sizing:border-box;margin:0}
+body{width:1600px;height:760px;overflow:hidden;font-family:Inter;color:#1d4068;background:#e3edf9;position:relative}
+.glow{position:absolute;inset:0;background:radial-gradient(45% 80% at 85% 20%,#b9d2f0 0,transparent 70%),radial-gradient(40% 70% at 8% 95%,#f6d9cd 0,transparent 70%),radial-gradient(30% 50% at 45% 110%,#e9dcf3 0,transparent 70%)}
+.it{position:absolute;left:0;top:0;transform-origin:50% 50%}
+.sheet{position:absolute;inset:0;background:#fff;border-radius:6px;overflow:hidden;box-shadow:0 34px 60px -26px rgb(20 36 58/.42),0 3px 10px rgb(20 36 58/.08)}
+.a{position:absolute}
+.serif{font-family:Georgia,serif}
+.crop i{position:absolute;width:26px;height:26px;border:solid #e4a85c;border-width:3px 0 0 3px}
+.ln{position:absolute;height:5px;border-radius:3px;background:#c9d3df;transform-origin:0 50%}
+.sel{position:absolute;border:2px solid #3478c8}.sel b{position:absolute;width:10px;height:10px;background:#fff;border:2px solid #3478c8}
+img{display:block;width:100%;height:100%;object-fit:cover}
+</style><body><div class="glow"></div>
+<!-- newspaper 460x640 -->
+<div class="it" id="news" style="width:460px;height:640px">
+ <div class="sheet">
+  <div class="a" id="guides" style="inset:0 26px"></div>
+  <div class="a" id="date" style="left:26px;right:26px;top:22px;font-size:10px;display:flex;justify-content:space-between;letter-spacing:.04em"><span>Weekend Edition</span><span>Page 1</span></div>
+  <div class="a serif" id="mast" style="left:0;right:0;top:38px;text-align:center;font-size:47px;white-space:nowrap">Your Masthead</div>
+  <div class="a" id="rule" style="left:26px;right:26px;top:101px;height:5px;border:solid #1d4068;border-width:2px 0 1px"></div>
+  <div class="a serif" id="h1" style="left:26px;top:116px;font-size:33px;font-weight:700;white-space:nowrap">Hot Off the Press:</div>
+  <div class="a serif" id="h2" style="left:26px;top:153px;font-size:33px;font-weight:700;white-space:nowrap">a Town’s Story in Print</div>
+  <div class="a" id="slot" style="left:26px;top:206px;width:408px;height:196px;background:#eef4fb;border:1.5px dashed #9fbfe6"></div>
+  <div id="cols"></div>
+  <div class="a" id="ad" style="left:26px;top:536px;width:266px;height:80px;background:linear-gradient(110deg,#e0856a,#e4a85c);color:#222b36;padding:15px 18px;font-weight:800;font-size:21px;line-height:1.15">Spring Sale<br><span style="font-size:12px;font-weight:600">Everything for the garden</span></div>
+  <div class="a" id="cls" style="left:304px;top:536px;width:130px;height:80px;border:1.5px solid #1d4068;padding:9px 10px;font-size:11px;font-weight:700">Classified<div class="ln" style="top:32px;left:10px;width:106px"></div><div class="ln" style="top:44px;left:10px;width:90px"></div><div class="ln" style="top:56px;left:10px;width:100px"></div></div>
+ </div>
+ <div class="a" id="pic" style="left:26px;top:206px;width:408px;height:196px"><img src="press.jpg"><div class="sel" id="sel" style="inset:-2px"><b style="left:-6px;top:-6px"></b><b style="right:-6px;top:-6px"></b><b style="left:-6px;bottom:-6px"></b><b style="right:-6px;bottom:-6px"></b></div></div>
+ <div class="crop" id="crop"><i style="left:-24px;top:-24px"></i><i style="right:-24px;top:-24px;rotate:90deg"></i><i style="right:-24px;bottom:-24px;rotate:180deg"></i><i style="left:-24px;bottom:-24px;rotate:270deg"></i></div>
+ <div class="a" id="ok" style="right:-142px;bottom:58px;background:#fff;border-radius:99px;padding:13px 21px;font-size:18px;font-weight:700;box-shadow:0 12px 26px -8px rgb(20 36 58/.4);white-space:nowrap"><span style="color:#2e7d5b">✓</span> Press-ready</div>
+</div>
+<!-- flyer 440x620 -->
+<div class="it" id="flyer" style="width:440px;height:620px"><div class="sheet">
+ <div class="a" id="fbg" style="inset:0;background:linear-gradient(160deg,#5e2a84,#a8457f 45%,#e0856a 78%,#e4a85c)"></div>
+ <div class="a" id="sun" style="left:150px;top:250px;width:340px;height:340px;border-radius:50%;background:#f3c27a"></div>
+ <svg class="a" id="hills" style="left:0;bottom:0" width="440" height="250" viewBox="0 0 440 250"><path d="M0 120Q110 20 230 100T440 60V250H0Z" fill="#7b356f"/><path d="M0 180Q130 90 260 165T440 140V250H0Z" fill="#1d4068"/></svg>
+ <div class="a" id="f1" style="left:36px;top:44px;color:#fff;font-weight:800;font-size:66px;line-height:.98;letter-spacing:-.03em">Riverside</div>
+ <div class="a" id="f2" style="left:36px;top:110px;color:#fff;font-weight:800;font-size:66px;line-height:1.05;letter-spacing:-.03em">Festival</div>
+ <div class="a" id="f3" style="left:38px;top:196px;color:#fff;font-weight:600;font-size:19px">Music, food and makers</div>
+ <div class="a" id="f4" style="left:36px;bottom:38px;background:#fff;border-radius:99px;padding:13px 24px;font-weight:700;font-size:18px">Free entry</div>
+</div></div>
+<!-- phone 300x620 -->
+<div class="it" id="phone" style="width:300px;height:620px"><div class="sheet" style="border-radius:46px;background:#17202b;box-shadow:0 34px 60px -26px rgb(20 36 58/.55)">
+ <div class="a" style="inset:10px;border-radius:37px;background:#fff;overflow:hidden"><div class="a" id="web" style="inset:0">
+  <div class="a" id="p0" style="left:0;top:0;right:0;height:300px;overflow:hidden"><div id="p0i" style="height:100%"><img src="studio.jpg" style="object-position:35% 50%"></div></div>
+  <div class="a" id="p1" style="left:22px;top:322px;font-weight:800;font-size:30px;line-height:1.08;letter-spacing:-.02em">Design that<br>gets noticed</div>
+  <div class="ln" id="p2" style="left:22px;top:404px;width:220px"></div><div class="ln" id="p3" style="left:22px;top:418px;width:176px"></div>
+  <div class="a" id="p4" style="left:22px;top:444px;background:#3478c8;color:#fff;border-radius:99px;padding:12px 22px;font-size:15px;font-weight:700">See our work</div>
+  <div class="a" id="p5" style="left:22px;top:512px;width:112px;height:130px;border-radius:14px;background:linear-gradient(135deg,#e0856a,#e4a85c)"></div><div class="a" id="p6" style="left:146px;top:512px;width:112px;height:130px;border-radius:14px;background:linear-gradient(135deg,#1d4068,#3478c8)"></div>
+ </div></div>
+ <div class="a" style="left:100px;top:20px;width:100px;height:26px;border-radius:20px;background:#17202b"></div>
+</div></div>
+<!-- brand 620x460 -->
+<div class="it" id="brand" style="width:620px;height:460px"><div class="sheet" style="border-radius:16px">
+ <div class="a" id="b0" style="left:0;top:0;width:440px;height:460px;overflow:hidden"><div id="b0i" style="height:100%"><img src="brand.jpg"></div></div>
+ <div id="sw"></div>
+</div></div>
+<svg class="a" id="cur" width="40" height="46" viewBox="0 0 20 23" style="left:0;top:0;filter:drop-shadow(0 4px 5px rgb(20 36 58/.35))"><path d="M2 1l15 12-7 .8 4 7.6-3 1.5-3.900-7.700L2 20z" fill="#1d4068" stroke="#fff" stroke-width="1.500"/></svg>
+<script>
+const $=i=>document.getElementById(i),D=12;
+const cl=x=>Math.max(0,Math.min(1,x)),io=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2,out=x=>1-Math.pow(1-x,4),back=x=>1+2.3*Math.pow(x-1,3)+1.3*Math.pow(x-1,2);
+const p=(t,a,b,e=out)=>e(cl((t-a)/(b-a))),mix=(a,b,k)=>a+(b-a)*k;
+for(let i=0;i<6;i++){const g=document.createElement('div');g.className='a';g.style.cssText=`left:${i*69.4}px;width:61px;top:0;bottom:0;background:#dbe8f7`;$('guides').append(g)}
+const L=[];for(let c=0;c<3;c++)for(let r=0;r<9;r++){const e=document.createElement('div');e.className='ln';e.style.cssText=`left:${26+c*141}px;top:${416+r*12.5}px;width:${r==8?80:126}px`;$('cols').append(e);L.push([e,c*9+r])}
+const SW=[['#1f4a3c'],['#e8912d'],['#6b2f1f'],['#d8d5c8']].map(([c],i)=>{const e=document.createElement('div');e.className='a';e.style.cssText=`left:440px;top:${i*115}px;width:180px;height:115px;background:${c}`;$('sw').append(e);return e});
+// keyframes: [time, x, y, scale, rotate]; eased between
+const K={news:[[0,800,380,1.02,0],[3.55,800,380,1.02,0],[4.25,450,380,.9,-2],[5.75,450,380,.9,-2],[6.4,265,380,.74,-2.5],[7.75,265,380,.74,-2.5],[8.4,212,380,.68,-3],[12,212,380,.68,-3]],
+flyer:[[3.55,1050,1200,1,4],[4.3,1050,380,1,0],[5.75,1050,380,1,0],[6.4,655,380,.8,2],[7.75,655,380,.8,2],[8.4,560,380,.7,2],[12,560,380,.7,2]],
+phone:[[5.75,1130,1200,1,-4],[6.5,1130,380,1,0],[7.75,1130,380,1,0],[8.4,848,380,.74,-2],[12,848,380,.74,-2]],
+brand:[[7.75,1272,1200,.88,3],[8.5,1272,380,.88,0],[9.7,1272,380,.88,0],[10.2,1272,380,.84,1.5],[12,1272,380,.84,1.5]]};
+function at(k,t){if(t<=k[0][0])return k[0].slice(1);for(let i=1;i<k.length;i++)if(t<=k[i][0]){const e=io(cl((t-k[i-1][0])/(k[i][0]-k[i-1][0])));return k[i].slice(1).map((v,j)=>mix(k[i-1][j+1],v,e))}return k.at(-1).slice(1)}
+const T=(id,s)=>$(id).style.transform=s,O=(id,v)=>$(id).style.opacity=v,wipe=(id,k)=>$(id).style.clipPath=`inset(-10% ${100-100*k}% -10% -2%)`;
+// The homepage banner: designs at the sides and nothing behind the words. #banner is 1920 x 800; #banner-tall is 800 x 700 and sits under the words on phones.
+const TALL=location.hash=='#banner-tall',P=TALL||location.hash=='#banner';
+if(P){document.body.style.cssText=`background:#f4f6f8;width:${TALL?800:1920}px;height:${TALL?700:800}px`;
+document.querySelector('.glow').style.background=TALL?'radial-gradient(60% 55% at 80% 40%,#d3e3f6 0,transparent 75%),radial-gradient(50% 50% at 15% 75%,#f8e2d9 0,transparent 75%)':'radial-gradient(32% 75% at 90% 55%,#c3d9f3 0,transparent 75%),radial-gradient(32% 70% at 8% 75%,#f8dcd0 0,transparent 75%),radial-gradient(25% 60% at 22% 30%,#e6e0f4 0,transparent 75%)';
+const hold=(a,b,x,y,s,r)=>[[a,x,y+900,s,r*3],[b,x,y,s,r],[12,x,y,s,r]];
+Object.assign(K,TALL?{news:[[0,400,350,.86,0],[3.55,400,350,.86,0],[4.25,150,250,.55,-3],[12,150,250,.55,-3]],
+flyer:[[3.55,470,1100,.86,4],[4.3,470,350,.86,0],[5.75,470,350,.86,0],[6.4,400,250,.55,1],[12,400,250,.55,1]],
+phone:[[5.75,640,1100,.72,-4],[6.5,640,365,.72,0],[7.75,640,365,.72,0],[8.4,640,350,.62,3],[12,640,350,.62,3]],
+brand:hold(7.75,8.5,270,545,.5,-1.5)}
+:{news:[[0,410,588,.59,0],[3.55,410,588,.59,0],[4.25,425,588,.57,3],[12,425,588,.57,3]],flyer:hold(3.55,4.3,190,602,.55,-4),phone:hold(5.75,6.5,1480,590,.58,-3),brand:hold(7.75,8.5,1735,602,.62,3)})}
+const[X0,Y0,S0]=K.news[0].slice(1),OUT=P?-900:900,IN=P?1300:1200,DX=P?-420:420;
+window.seek=t=>{
+ let n=0;const blank=t>=11.3; // the next loop's empty page rises as the set leaves
+ for(const id in K){let[x,y,s,r]=at(K[id],t);y+=Math.sin(t/D*4*Math.PI+n*1.3)*4*p(t,8.4,9.4)*(1-p(t,11,11.4));
+  const ex=p(t,11.0+n*.07,11.65+n*.07,x=>x*x*x);y-=ex*OUT;
+  if(id=='news'&&ex>=1){const k=p(t,11.62,12);x=X0;y=mix(IN,Y0,k);s=S0;r=0}
+  $(id).style.transform=`translate(${x-$(id).offsetWidth/2}px,${y-$(id).offsetHeight/2}px) scale(${s}) rotate(${r}deg)`;n++}
+ const u=t>11.65?0:t; // blank page again at the end
+ O('guides',.75*p(u,.15,.5)*(1-p(u,2.9,3.3)));
+ const c=p(u,.1,.6);O('crop',c*(1-p(u,3.45,3.8)));T('crop',`scale(1)`);$('crop').style.cssText+=`;position:absolute;inset:${mix(-40,0,c)}px`;
+ O('date',p(u,.5,.9));wipe('mast',p(u,.45,1.15,io));T('rule',`scaleX(${p(u,.8,1.3,io)})`);wipe('h1',p(u,1.05,1.55,io));wipe('h2',p(u,1.25,1.8,io));
+ O('slot',p(u,1.2,1.5)*(1-p(u,2.3,2.4)));
+ const g=p(u,1.45,2.25,io),v=p(u,1.4,1.6);O('pic',v);T('pic',`translate(${mix(DX,0,g)}px,${mix(60,0,g)}px) scale(${mix(1.06,1,p(u,2.2,2.45))}) rotate(${mix(4,0,g)}deg)`);O('sel',1-p(u,2.55,2.75));
+ for(const[e,i]of L)e.style.transform=`scaleX(${p(u,2.1+i*.028,2.45+i*.028)})`;
+ for(const[id,a]of[['ad',2.6],['cls',2.75]]){O(id,p(u,a,a+.2));T(id,`translateY(${mix(50,0,p(u,a,a+.45))}px)`)}
+ O('ok',p(u,3.0,3.15)*(1-p(u,3.6,3.9)));T('ok',`scale(${p(u,3.0,3.4,back)})`);
+ // cursor carries the photo, then leaves
+ const cx=X0+mix(DX+35,32,g)*S0/1.02,cy=Y0+mix(90,30,g)*S0/1.02,lv=p(u,2.5,3.1,io);O('cur',p(u,1.3,1.5)*(1-p(u,2.8,3.1)));T('cur',`translate(${cx+lv*260+(1-v)*80}px,${cy+lv*190+(1-v)*60}px)`);
+ // flyer
+ O('fbg',1);$('fbg').style.clipPath=`circle(${p(t,4.2,4.95,io)*165}% at 50% 100%)`;T('sun',`translateY(${mix(320,0,p(t,4.55,5.35))}px)`);T('hills',`translateY(${mix(260,0,p(t,4.45,5.15))}px)`);
+ [['f1',4.75],['f2',4.87],['f3',5.02],['f4',5.2]].forEach(([i,a])=>{O(i,p(t,a,a+.3));T(i,`translateY(${mix(36,0,p(t,a,a+.5))}px)`)});
+ // phone
+ T('p0i',`scale(${mix(1.35,1.05,p(t,6.3,7.6))})`);$('p0').style.clipPath=`inset(0 0 ${100-100*p(t,6.35,6.95,io)}% 0)`;
+ [['p1',6.75],['p4',7.0],['p5',7.1],['p6',7.2]].forEach(([i,a])=>{O(i,p(t,a,a+.3));T(i,`translateY(${mix(34,0,p(t,a,a+.5))}px)`)});T('p2',`scaleX(${p(t,6.9,7.25)})`);T('p3',`scaleX(${p(t,6.97,7.3)})`);
+ T('web',`translateY(${-46*p(t,7.35,8.1,io)}px)`);
+ // brand
+ $('b0').style.clipPath=`inset(0 ${100-100*p(t,8.3,8.95,io)}% 0 0)`;T('b0i',`scale(${mix(1.25,1.02,p(t,8.3,9.8))})`);SW.forEach((e,i)=>e.style.transform=`translateX(${mix(190,0,p(t,8.65+i*.09,9.15+i*.09))}px)`);
+};seek(0)</script>

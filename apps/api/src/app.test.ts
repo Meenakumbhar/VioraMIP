@@ -1,5 +1,5 @@
 import { PGlite } from "@electric-sql/pglite";
-import { Directory, type NewClient } from "@viora/contracts";
+import { Directory, EnquiryAccepted, type NewClient } from "@viora/contracts";
 import type { Pool } from "pg";
 import { beforeAll, beforeEach, expect, test } from "vitest";
 import { createApp } from "./app.ts";
@@ -21,6 +21,7 @@ const APP = "http://localhost:5173";
 let google: { email: string; verified: boolean };
 let sent: Mail[];
 let mailWorks: boolean;
+let used: Record<string, number>;
 const auth = createAuth({
   database: pool,
   baseURL: APP,
@@ -38,6 +39,8 @@ const app = createApp({
   auth,
   pool,
   appURL: APP,
+  studioEmail: "studio@example.test",
+  limit: async (key, max) => (used[key] = (used[key] ?? 0) + 1) <= max,
   send: async (m) => {
     if (!mailWorks) throw new Error("down");
     sent.push(m);
@@ -51,6 +54,7 @@ beforeEach(async () => {
   await lite.exec("truncate audit_log, sessions, accounts, verifications, users, clients cascade");
   google = { email: "Owner@example.test", verified: true };
   sent = [];
+  used = {};
   mailWorks = true;
 });
 
@@ -209,4 +213,30 @@ test("every change is in the log, and the log can't be changed", async () => {
   expect(log.map((l) => l.text).sort()).toEqual(["added the client", "changed the country from US to CA", "changed the file specifications", "invited New designer to the team as designer", "invited Orla", "removed access for Orla"]);
   await expect(lite.exec("delete from audit_log")).rejects.toThrow(/cannot be changed/);
   await expect(lite.exec("update audit_log set text = ''")).rejects.toThrow(/cannot be changed/);
+});
+
+test("the quote form reaches the studio, and refuses spam, bad input and floods", async () => {
+  const good = { name: "Ada Reed", email: "ada@example.test", company: "Reed <b>Press</b>", country: "US", organisationType: "commercial_printer", services: ["print_marketing"], engagement: "not_sure", brief: "Two brochures a month, 16 pages each.", consent: true };
+  const post = (v: unknown, ip = "203.0.113.5") => call("POST", "/api/public/v1/enquiries", "", v, { Origin: "https://vioramemoriesinprints.com", "X-Forwarded-For": `${ip}, 10.0.0.1` });
+  const ok = await post(good);
+  expect(ok.status).toBe(202);
+  expect(EnquiryAccepted.safeParse(await ok.json()).success).toBe(true);
+  expect(sent[0]).toMatchObject({ to: "studio@example.test", replyTo: "ada@example.test" });
+  expect(sent[0]!.text).toContain("Two brochures a month");
+  expect(sent[0]!.html).not.toContain("<b>");
+
+  expect(await code(post({ ...good, website: "spam.example" }))).toBe("validation_failed");
+  expect(await code(post({ ...good, email: "nope" }))).toBe("validation_failed");
+  expect((await post({ ...good, extra: "x".repeat(70_000) })).status).toBe(413);
+  expect(sent).toHaveLength(1);
+
+  for (let i = 0; i < 4; i++) expect((await post(good)).status).toBe(202);
+  expect((await post(good)).status).toBe(429);
+  expect((await post(good, "203.0.113.6")).status).toBe(202); // other people still get through
+  used["enquiry:all"] = 50;
+  expect((await post(good, "203.0.113.7")).status).toBe(429);
+
+  used = {};
+  mailWorks = false;
+  expect(await code(post(good))).toBe("not_sent"); // the form then offers to send it by email
 });

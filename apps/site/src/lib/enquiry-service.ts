@@ -1,15 +1,10 @@
 /**
- * Service layer for the only API the public site calls: POST /api/public/v1/enquiries (blueprint 07 §3).
- * - PUBLIC_ENQUIRY_ENDPOINT set at build time → real POST.
- * - Not set, production build (live before the backend exists) → opens the visitor's email app with the enquiry
- *   filled in, addressed to EMAIL, so no lead is lost (blueprint 05 §3.5). Returns `viaEmail: true`.
- * - Not set, dev/preview → MOCK: nothing is sent anywhere; resolves after a short delay.
- * Server-side validation will use EnquiryRequest from @viora/contracts; the browser relies on native constraints.
+ * The only API call the public site makes: POST /api/public/v1/enquiries (blueprint 07 §3), on the site's own address.
+ * If it fails, the form offers `mailtoFor`: an email with everything already filled in, so no lead is lost.
+ * The server validates with EnquiryRequest from @viora/contracts; the browser relies on native constraints.
  */
-import type { EnquiryAccepted, EnquiryRequest } from "@viora/contracts";
+import type { EnquiryRequest } from "@viora/contracts";
 import { EMAIL } from "../data/site.ts";
-
-const ENDPOINT: string | undefined = import.meta.env.PUBLIC_ENQUIRY_ENDPOINT;
 
 export function mailtoFor(d: EnquiryRequest) {
   const body = [
@@ -29,20 +24,12 @@ export function mailtoFor(d: EnquiryRequest) {
   return `mailto:${EMAIL}?subject=${encodeURIComponent(`Project inquiry — ${d.company}`)}&body=${encodeURIComponent(body)}`;
 }
 
-export async function submitEnquiry(data: EnquiryRequest): Promise<EnquiryAccepted & { viaEmail?: true }> {
-  if (!ENDPOINT && import.meta.env.PROD) {
-    location.href = mailtoFor(data);
-    return { id: "email", receivedAt: new Date().toISOString(), viaEmail: true };
-  }
-  if (!ENDPOINT) {
-    await new Promise((r) => setTimeout(r, 600));
-    return { id: `mock-${Date.now()}`, receivedAt: new Date().toISOString() };
-  }
-  const res = await fetch(ENDPOINT, {
+export async function submitEnquiry(data: EnquiryRequest) {
+  const res = await fetch("/api/public/v1/enquiries", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
+    signal: AbortSignal.timeout(75_000), // a sleeping API server takes about a minute to wake
   });
-  if (!res.ok) throw new Error(`Enquiry failed: ${res.status}`);
-  return (await res.json()) as EnquiryAccepted;
+  if (res.status !== 202) throw new Error(`Enquiry failed: ${res.status}`);
 }

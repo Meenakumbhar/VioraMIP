@@ -2,18 +2,11 @@
 import { randomUUID } from "node:crypto";
 import { can, clientChanges, ClientPatch, ContactPatch, Invite, NewClient, TeamInvite, TeamPatch, type ClientDetailsAndTerms, type Directory, type Permission, type Role } from "@viora/contracts";
 import { Hono, type Context } from "hono";
-import { HTTPException } from "hono/http-exception";
-import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { Pool, PoolClient } from "pg";
-import type { z } from "zod";
 import type { Auth } from "./auth.ts";
+import { body, Refused } from "./http.ts";
 import { inviteMail, type Send } from "./mail.ts";
 
-class Refused extends HTTPException {
-  constructor(status: ContentfulStatusCode, code: string, message: string, fields?: Record<string, string>) {
-    super(status, { res: Response.json({ error: { code, message, ...(fields ? { fields } : {}) } }, { status }) });
-  }
-}
 interface User {
   id: string;
   name: string;
@@ -30,12 +23,6 @@ const senior = (r: Role) => r === "owner" || r === "admin";
 const need = (u: User, action: Permission, message = "You don't have access to do that.") => {
   if (!can(u.role, action)) throw new Refused(403, "forbidden", message);
 };
-async function body<T>(c: Context, schema: z.ZodType<T>): Promise<T> {
-  const r = schema.safeParse(await c.req.json().catch(() => null));
-  if (r.success) return r.data;
-  const fields = Object.fromEntries(r.error.issues.map((i) => [i.path.join("."), i.message]));
-  throw new Refused(422, "validation_failed", [...new Set(Object.values(fields))].join(". ") + ".", fields);
-}
 const log = (db: Db, by: User, text: string, orgId: string | null = null) => db.query(`insert into audit_log (id, "byId", text, "orgId") values ($1, $2, $3, $4)`, [randomUUID(), by.id, text, orgId]);
 /** Signs them out everywhere, at once. */
 const signOut = (db: Db, where: string, id: string) => db.query(`delete from sessions where "userId" in (select id from users where ${where} = $1)`, [id]);

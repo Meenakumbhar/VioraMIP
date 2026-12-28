@@ -15,8 +15,9 @@ export type ServiceKey = "A" | "B" | "C" | "D" | "E" | "F" | "G";
 export const CARD_NO: Record<ServiceKey, number> = { A: 8, B: 9, C: 10, D: 11, E: 12, F: 13, G: 15 };
 export const DETAIL_NO: Record<ServiceKey, number> = { A: 16, B: 17, C: 18, D: 19, E: 20, F: 21, G: 15 };
 
-/** What each picture shows (for screen readers and search), and the part to keep in view when it's cropped (x y). */
-const PICTURES: Record<number, { alt: string; focus?: string }> = {
+/** What each picture shows (for screen readers and search), and the part to keep in view when it's cropped (x y).
+ *  `pan` limits how far it scrolls inside its box: first and last position. Without it, most of the picture passes by (see the `pan` keyframes). */
+const PICTURES: Record<number, { alt: string; focus?: string; pan?: [string, string] }> = {
   1: { alt: "A person reading a printed newspaper at a wooden desk with a laptop and phone", focus: "100% 50%" },
   2: { alt: "A football game day poster in a lit display stand" },
   3: { alt: "A business coaching website on a phone, with matching social media posts behind it" },
@@ -29,7 +30,7 @@ const PICTURES: Record<number, { alt: string; focus?: string }> = {
   10: { alt: "An exhibition stand with printed walls for a museum and art gallery" },
   11: { alt: "A marketing web page shown on a laptop and a phone", focus: "50% 20%" },
   12: { alt: "An annual report, showing the cover and the table of contents" },
-  13: { alt: "A memorial set in a keepsake box: framed portrait, order of service and cards", focus: "50% 32%" },
+  13: { alt: "A memorial set in a keepsake box: framed portrait, order of service and cards", focus: "50% 32%", pan: ["50% 18%", "50% 52%"] },
   15: { alt: "A designer working on an advertisement across two screens" },
   16: { alt: "A designer laying out newspaper pages on two monitors" },
   17: { alt: "A team reviewing printed magazine and newspaper pages around a table", focus: "90% 50%" },
@@ -43,16 +44,12 @@ const PICTURES: Record<number, { alt: string; focus?: string }> = {
 interface Props {
   service: ServiceKey;
   height?: number;
-  /** Above-the-fold images load eagerly with high priority (LCP); everything else is lazy. */
-  priority?: boolean;
-  /** Base for the em scale (default: height). Lets a tall tile keep normal-sized pieces. */
-  scaleHeight?: number;
   /** Image slot number shown on the placeholder label. */
   n?: number;
   class?: string;
 }
 
-const { service, height = 220, priority = false, scaleHeight = height, n, class: extra } = Astro.props;
+const { service, height = 220, n, class: extra } = Astro.props;
 const labels: Record<ServiceKey, string> = {
   A: "Illustrative concept: a newspaper front page and inside spread",
   B: "Illustrative concept: a set of social media creative tiles",
@@ -63,16 +60,16 @@ const labels: Record<ServiceKey, string> = {
   G: "Illustrative concept: a document carrying the client's own logo",
 };
 const tone: Record<ServiceKey, string> = { A: "navy", B: "blue", C: "off", D: "off", E: "off", F: "warm", G: "navy" };
-const pictures = import.meta.glob<ImageMetadata>("../assets/work/[0-9]*.{jpg,jpeg,png,webp,avif}", { eager: true, import: "default" });
+const pictures = import.meta.glob<ImageMetadata>(["../assets/work/[0-9]*.{jpg,jpeg,png,webp,avif}", "!../assets/work/{,0,00}14.*"], { eager: true, import: "default" });
 const src = n && Object.entries(pictures).find(([path]) => Number(path.split("/").pop()!.split(".")[0]) === n)?.[1];
 const lines = (n: number) => Array.from({ length: n });
 ---
 
 {
   src ? (
-    <Image src={src} width={Math.min(1200, src.width)} height={Math.round((Math.min(1200, src.width) * src.height) / src.width)} alt={PICTURES[n!]?.alt ?? labels[service].replace("Illustrative concept: ", "")} class:list={["w-full rounded-xl object-cover", extra]} style={`height:${height}px;object-position:${PICTURES[n!]?.focus ?? "50% 50%"}`} loading={priority ? "eager" : "lazy"} fetchpriority={priority ? "high" : "auto"} widths={[400, 800, 1200]} sizes="(min-width: 1024px) 600px, 100vw" />
+    <Image src={src} width={Math.min(1200, src.width)} height={Math.round((Math.min(1200, src.width) * src.height) / src.width)} alt={PICTURES[n!]?.alt ?? labels[service].replace("Illustrative concept: ", "")} class:list={["pan w-full rounded-xl object-cover", extra]} style={`height:${height}px;object-position:${PICTURES[n!]?.focus ?? "50% 50%"}${PICTURES[n!]?.pan ? `;--pan-from:${PICTURES[n!]!.pan![0]};--pan-to:${PICTURES[n!]!.pan![1]}` : ""}`} loading="lazy" widths={[400, 800, 1200]} sizes="(min-width: 1024px) 600px, 100vw" />
   ) : (
-    <div class:list={["art", `tone-${tone[service]}`, extra]} style={`height:${height}px;font-size:${Math.round(scaleHeight / 16)}px`} role="img" aria-label={labels[service]}>
+    <div class:list={["art", `tone-${tone[service]}`, extra]} style={`height:${height}px;font-size:${Math.round(height / 16)}px`} role="img" aria-label={labels[service]}>
       <div class="stage" aria-hidden="true">
         {service === "A" && (
           <>
@@ -138,6 +135,19 @@ const lines = (n: number) => Array.from({ length: n });
 }
 
 <style is:global>
+  /* The picture moves inside its box as the page scrolls, so the cropped part comes into view: near one end when the box is
+     fully on screen (below the sticky header), near the other as it leaves. Browsers without support keep the still crop. */
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      /* Written out in full: the minifier folds the timeline into the `animation` shorthand, which browsers reject. */
+      .pan { animation-name: pan; animation-timing-function: linear; animation-fill-mode: both; animation-timeline: view(block 5.5rem 0px); animation-range: contain; }
+    }
+  }
+  @keyframes pan {
+    from { object-position: var(--pan-from, 15% 15%); }
+    to { object-position: var(--pan-to, 85% 85%); }
+  }
+
   .art {
     position: relative;
     overflow: hidden;

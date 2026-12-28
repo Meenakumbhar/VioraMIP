@@ -1,0 +1,11 @@
+<!doctype html><meta charset=utf-8><style>@font-face{font-family:Inter;src:url(inter.woff2);font-weight:100 900}*{box-sizing:border-box;margin:0}body{width:1200px;height:720px;overflow:hidden;font-family:Inter;color:#1d4068;background:#e3edf9;position:relative}.glow{position:absolute;inset:0;background:radial-gradient(60% 80% at 85% 30%,#bcd5f2 0,transparent 75%),radial-gradient(45% 55% at 45% 100%,#efe3ee 0,transparent 75%)}.a{position:absolute}.pill{position:absolute;background:#fff;border-radius:99px;font-weight:700;white-space:nowrap;box-shadow:0 12px 26px -8px rgb(20 36 58/.38)}.ln{position:absolute;height:7px;border-radius:4px;background:#c9d3df;transform-origin:0 50%}
+.card{position:absolute;left:450px;top:80px;width:640px;height:446px;border-radius:26px;overflow:hidden;box-shadow:0 34px 60px -26px rgb(20 36 58/.45)}
+.card img{width:100%;height:100%;object-fit:cover;display:block}
+.name{position:absolute;left:450px;width:640px;top:566px;text-align:center;font-weight:750;font-size:40px;letter-spacing:-.02em}
+</style><body><div class=glow></div><div id=s></div><script src=lib.js></script><script>
+const I=['Newspaper publishers','Commercial printers','Corporate teams','Agencies & brands','Funeral directors'],N=5,STEP=2;
+$('s').innerHTML=I.map((n,i)=>`<div class=card id=c${i}><img id=m${i} src=i${i+1}.jpg></div><div class=name id=n${i}>${n.replace('&','&amp;')}</div>`).join('');
+window.seek=t=>{const k=Math.floor(t/STEP),f=t-k*STEP,pos=k+p(f,1.25,2,io);
+ I.forEach((_,i)=>{let d=((i-pos)%N+N)%N;if(d>N/2)d-=N;const a=Math.abs(d);
+  T('c'+i,`translateX(${d*700}px) rotate(${d*2.5}deg) scale(${1-.1*Math.min(1,a)})`);T('m'+i,`scale(1.14) translateX(${-d*5}%)`);
+  O('c'+i,d<0?cl(1+d*1.25):1);O('n'+i,cl(1-a*2.4));T('n'+i,`translateX(${d*170}px)`)})};seek(0)</script>

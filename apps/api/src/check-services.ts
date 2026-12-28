@@ -1,4 +1,4 @@
-/** Checks that the keys in .env work: `pnpm --filter @viora/api check:services`. Reads only, and never prints a key or address. */
+/** Checks that the keys in .env work: `pnpm --filter @viora/api check:services`. Reads only, apart from one Redis entry that expires in 10 seconds. Never prints a key or address. */
 import { AwsClient } from "aws4fetch";
 import pg from "pg";
 
@@ -24,9 +24,10 @@ const checks: Record<string, () => Promise<string>> = {
     }
   },
   async Redis() {
-    const res = await get(`${env("UPSTASH_REDIS_REST_URL")}/ping`, env("UPSTASH_REDIS_REST_TOKEN"));
+    const res = await get(`${env("UPSTASH_REDIS_REST_URL")}/set/check/1/ex/10`, env("UPSTASH_REDIS_REST_TOKEN"));
+    if (res.status === 403) throw Object.assign(new Error(), { code: "this is the read-only token, use the standard one" });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return "answers";
+    return "answers and saves";
   },
   async Resend() {
     const res = await get("https://api.resend.com/domains", env("RESEND_API_KEY"));

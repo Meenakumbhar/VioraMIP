@@ -1,6 +1,7 @@
 /** The real database and sign-in, from the environment. Imported only by programs that need them, never by tests. */
 import pg from "pg";
 import { createAuth } from "./auth.ts";
+import { upstash } from "./limit.ts";
 import { resend } from "./mail.ts";
 
 function env(name: string) {
@@ -23,4 +24,6 @@ export const auth = createAuth({
 });
 export const appURL = new URL(env("APP_URL")).origin;
 export const send = resend(env("RESEND_API_KEY"), env("RESEND_FROM_EMAIL"));
+export const limit = upstash(env("UPSTASH_REDIS_REST_URL"), env("UPSTASH_REDIS_REST_TOKEN"));
+export const studioEmail = env("STUDIO_ENQUIRIES_EMAIL");
 if (!process.env.OWNER_EMAILS) console.warn("OWNER_EMAILS is empty, so nobody new can sign in.");

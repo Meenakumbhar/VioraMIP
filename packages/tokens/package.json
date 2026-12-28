@@ -6,7 +6,8 @@
   "description": "Viora design tokens (colour, type, spacing, motion) as CSS for Tailwind v4. Shared by the public site and the dashboard.",
   "exports": {
     "./tokens.css": "./tokens.css",
-    "./motion.css": "./motion.css"
+    "./motion.css": "./motion.css",
+    "./*.webp": "./*.webp"
   },
-  "files": ["tokens.css", "motion.css"]
+  "files": ["tokens.css", "motion.css", "logo.webp", "logo-on-navy.webp"]
 }

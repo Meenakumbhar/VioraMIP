@@ -6,7 +6,6 @@ import ChoiceCard from "../components/ChoiceCard.astro";
 import Field from "../components/Field.astro";
 import Folio from "../components/Folio.astro";
 import Heading from "../components/Heading.astro";
-import Tbc from "../components/Tbc.astro";
 import { ALL_SERVICES, EMAIL } from "../data/site.ts";
 
 const ORG_TYPES = [
@@ -113,7 +112,7 @@ const NEXT = [
 
         <div class="flex flex-wrap items-center gap-4">
           <Button type="submit" size="lg">Send inquiry</Button>
-          <p data-status class="text-small font-semibold text-heading" role="status" aria-live="polite"><Tbc>We reply within 24 hours.</Tbc></p>
+          <p data-status class="text-small font-semibold text-heading" role="status" aria-live="polite">We reply within 24 hours.</p>
         </div>
       </form>
 
@@ -125,7 +124,7 @@ const NEXT = [
               <li class="flex gap-4">
                 <span class="text-h3 leading-none font-bold text-white">{i + 1}</span>
                 <div>
-                  <p class="text-h4 font-semibold text-white">{i === 0 ? <Tbc>{t}</Tbc> : t}</p>
+                  <p class="text-h4 font-semibold text-white">{t}</p>
                   <p class="mt-1 text-small text-subtle">{d}</p>
                 </div>
               </li>
@@ -133,8 +132,8 @@ const NEXT = [
           }
         </ol>
         <hr class="my-7 border-navy-700" />
-        <ul class="flex divide-x divide-white/35 text-small text-white"><li class="pr-4"><Tbc>NDA available</Tbc></li><li class="pl-4">No obligation</li></ul>
-        <p class="mt-6 text-small text-subtle">Prefer email?<br /><a href={`mailto:${EMAIL}`} class="font-semibold text-white underline-offset-4 hover:underline"><Tbc note="Public email — to be confirmed">{EMAIL}</Tbc></a></p>
+        <ul class="flex divide-x divide-white/35 text-small text-white"><li class="pr-4">NDA available</li><li class="pl-4">No obligation</li></ul>
+        <p class="mt-6 text-small text-subtle">Prefer email?<br /><a href={`mailto:${EMAIL}`} class="font-semibold text-white underline-offset-4 hover:underline">{EMAIL}</a></p>
       </aside>
     </div>
   </section>

@@ -63,6 +63,8 @@ Each app's `vercel.json` sets the build and the security headers:
 - the site serves pages without `.html` (`cleanUrls`);
 - the dashboard sends every route to `index.html` so deep links work, and adds `noindex`.
 
+Both forward API calls to Render, so the browser only ever talks to one address: the site forwards `/api/public/*`, the dashboard all of `/api/*`. If the Render address changes, update both `vercel.json` files.
+
 Keep "Include files outside the root directory" on (the default), so the shared `packages/*` are available.
 
 ## Deploying the API on Render
@@ -74,6 +76,6 @@ Web Service, Node, region Ohio (same as the Neon database), root directory blank
 | Build Command | `pnpm install --frozen-lockfile --filter @viora/api...` |
 | Start Command | `pnpm --filter @viora/api start` |
 | Health Check Path | `/api/v1/health` |
-| Environment | `NODE_VERSION` = `24.22.3`, plus `DATABASE_URL`, `APP_URL` (the dashboard's address), `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `OWNER_EMAILS`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL` |
+| Environment | `NODE_VERSION` = `24.22.3`, plus `DATABASE_URL`, `APP_URL` (the dashboard's address), `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `OWNER_EMAILS`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` (the standard one, not read-only), `STUDIO_ENQUIRIES_EMAIL` |
 
 `OWNER_EMAILS` is a comma-separated list. Those people become owners when they first sign in with Google; everyone else is refused unless they were invited. For someone signed in with Google, the team and clients are real (Neon) and invitations are emailed through Resend; jobs, files and messages are still demo data in the browser.

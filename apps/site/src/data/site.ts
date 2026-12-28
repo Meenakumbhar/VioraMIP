@@ -6,8 +6,8 @@
  */
 import type { ServiceKey } from "../components/ServiceImage.astro";
 
-/** PLACEHOLDER until the new-domain mailbox is confirmed — rendered inside <Tbc>. */
-export const EMAIL = "hello@vioramemoriesinprints.com";
+/** The company mailbox. It is on the old domain on purpose: the website's domain has no mailbox. */
+export const EMAIL = "info@memoriesinprints.com";
 /** The only dashboard URL the public site may contain (enforced by scripts/check-isolation.mjs). */
 export const CLIENT_LOGIN = "https://dashboard.vioramemoriesinprints.com/login";
 export const COMPANY = "Viora Memories In Prints Pvt Ltd";
@@ -259,7 +259,7 @@ export const FAQ_GROUPS: { name: string; items: Faq[] }[] = [
     items: [
       { q: "Will our customers ever see Viora's name?", a: "No. White-label work carries your brand, not ours, and is delivered to you to present as part of your own service." },
       { q: "Who speaks to our end client?", a: "You do. We communicate with your team and approval contacts; any other arrangement is agreed in writing.", tbc: true },
-      { q: "Can you sign our NDA?", a: "Yes. An NDA is available for every engagement, and we can work with yours.", tbc: true },
+      { q: "Can you sign our NDA?", a: "Yes. An NDA is available for every engagement, and we can work with yours." },
       { q: "Who owns final and source files?", a: "Ownership, licensing and file retention are set out in your written agreement before work begins.", tbc: true },
       { q: "How do we communicate day to day?", a: "Through email, shared cloud folders, video calls, messaging and your agreed project tools — scheduled around your time zone." },
     ],

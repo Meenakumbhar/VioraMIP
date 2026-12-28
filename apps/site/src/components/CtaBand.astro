@@ -2,7 +2,6 @@
 /** The closing "Discuss a project" block, drawn as a printer's job ticket with a tear-off stub. */
 import Button from "./Button.astro";
 import Heading from "./Heading.astro";
-import Tbc from "./Tbc.astro";
 import { EMAIL } from "../data/site.ts";
 ---
 
@@ -15,12 +14,12 @@ import { EMAIL } from "../data/site.ts";
         <p class="mt-5 mb-9 max-w-[52ch] text-lead text-subtle">Share your formats, volumes and deadlines — for a single project, overflow support or an ongoing partnership.</p>
         <div class="flex flex-wrap items-center gap-x-5 gap-y-3">
           <Button href="/contact" size="lg">Discuss a project</Button>
-          <span class="text-small text-subtle">or email <a href={`mailto:${EMAIL}`} class="font-semibold text-link underline-offset-4 hover:underline"><Tbc note="Public email — to be confirmed">{EMAIL}</Tbc></a></span>
+          <span class="text-small text-subtle">or email <a href={`mailto:${EMAIL}`} class="font-semibold text-link underline-offset-4 hover:underline">{EMAIL}</a></span>
         </div>
       </div>
       <dl class="stub relative flex flex-col justify-center rounded-b-md bg-gold px-6 py-10 text-navy sm:px-10 lg:rounded-r-md lg:rounded-bl-none">
-        <div><dt>Reply</dt><dd><Tbc>Within 24 hours</Tbc></dd></div>
-        <div><dt>NDA</dt><dd><Tbc>Available for every engagement</Tbc></dd></div>
+        <div><dt>Reply</dt><dd>Within 24 hours</dd></div>
+        <div><dt>NDA</dt><dd>Available for every engagement</dd></div>
         <div><dt>Agreed up front</dt><dd>Scope, schedule and revisions</dd></div>
         <div><dt>Delivered</dt><dd>Under your brand</dd></div>
       </dl>
@@ -34,7 +33,6 @@ import { EMAIL } from "../data/site.ts";
   .stub > div:last-child { border: 0; }
   dt { font-size: 0.875rem; }
   dd { font-size: 1.125rem; font-weight: 600; }
-  .stub :global(.tbc) { color: inherit; background: rgb(255 255 255 / 0.3); border-color: currentcolor; }
 
   /* The perforation, with a punched hole at each end. It runs across on phones and down on wide screens. */
   .stub { border-top: 3px dashed var(--color-sky); background-clip: border-box; }

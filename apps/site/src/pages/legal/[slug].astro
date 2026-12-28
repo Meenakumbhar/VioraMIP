@@ -1,33 +1,38 @@
 ---
-/**
- * Legal pages. PLACEHOLDER: Viora will supply the text (blueprint 08). Kept noindex until real text is in place.
- */
+/** Legal pages. The text is in data/legal.ts. */
 import type { GetStaticPaths } from "astro";
 import PageLayout from "../../layouts/PageLayout.astro";
 import Heading from "../../components/Heading.astro";
+import { LEGAL, UPDATED, type LegalPage } from "../../data/legal.ts";
 import { COMPANY, EMAIL } from "../../data/site.ts";
 
-const PAGES = {
-  privacy: "Privacy policy",
-  terms: "Website terms",
-  cookies: "Cookie statement",
-};
-// getStaticPaths runs in isolation: it cannot read PAGES above.
-export const getStaticPaths = (() => ["privacy", "terms", "cookies"].map((slug) => ({ params: { slug } }))) satisfies GetStaticPaths;
-const title = PAGES[Astro.params.slug as keyof typeof PAGES];
+export const getStaticPaths = (() => Object.entries(LEGAL).map(([slug, page]) => ({ params: { slug }, props: { page } }))) satisfies GetStaticPaths;
+const { page } = Astro.props as { page: LegalPage };
 ---
 
-<PageLayout title={title} description={`${title} for ${COMPANY}.`} noindex>
+<PageLayout title={page.title} description={`${page.title} for ${COMPANY}.`}>
   <section data-theme="white" class="py-20">
-    <div class="container-narrow">
-      <Heading as="h1" text={title} />
-      <div class="mt-8 rounded-md border border-warning/40 bg-warning-50 p-5 text-small text-charcoal">
-        This page is being finalized and will be published shortly. Questions in the meantime: <a href={`mailto:${EMAIL}`} class="font-semibold text-navy underline">{EMAIL}</a>.
-      </div>
+    <div class="container-narrow text-body">
+      <Heading as="h1" text={page.title} />
+      <p class="mt-4 text-small text-subtle">Last updated {UPDATED}</p>
+      <p class="mt-6 text-lead">{page.intro}</p>
       {
-        Astro.params.slug === "cookies" && (
-          <p class="mt-8 text-body">This website does not use advertising or tracking cookies.</p>
-        )
+        page.sections.map(({ h, body }) => (
+          <section class="mt-10">
+            <Heading as="h2" size="h3" text={h} />
+            {body.map((b) =>
+              Array.isArray(b) ? (
+                <ul class="mt-3 grid list-disc gap-2 pl-5">{b.map((t) => <li>{t}</li>)}</ul>
+              ) : (
+                <p class="mt-3">
+                  {b.split(EMAIL).map((t, i) => (
+                    <>{i > 0 && <a href={`mailto:${EMAIL}`} class="font-semibold text-link underline underline-offset-4">{EMAIL}</a>}{t}</>
+                  ))}
+                </p>
+              ),
+            )}
+          </section>
+        ))
       }
     </div>
   </section>

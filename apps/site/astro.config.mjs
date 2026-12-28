@@ -15,7 +15,7 @@ export default defineConfig({
   },
   integrations: [
     sitemap({
-      filter: (page) => !/\/(contact\/thank-you|404|legal)(\/|$)/.test(page),
+      filter: (page) => !/\/(contact\/thank-you|404)(\/|$)/.test(page),
     }),
   ],
   vite: {

@@ -20,7 +20,7 @@ async function scan(page: Page, label: string) {
 }
 
 test.describe("public site", () => {
-  for (const path of ["/", "/services", "/services/publication-design", "/white-label", "/industries", "/how-we-work", "/about", "/contact", "/contact/thank-you", "/legal/privacy", "/no-such-page"]) {
+  for (const path of ["/", "/services", "/services/publication-design", "/white-label", "/industries", "/how-we-work", "/about", "/contact", "/contact/thank-you", "/legal/privacy", "/legal/terms", "/legal/cookies", "/no-such-page"]) {
     test(path, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: "reduce" }); // reveal animations off, so axe sees final colours
       await page.goto(SITE + path);

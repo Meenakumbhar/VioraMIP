@@ -1,16 +1,8 @@
 import type { FileKind, OpenUpload } from "@viora/contracts";
 import { useSyncExternalStore } from "react";
 
-/**
- * The one place the dashboard talks to the API (blueprint 05 §3).
- * Someone who signed in uses the real API at same-origin /api/v1. A demo persona from the login page uses made-up data in
- * this browser instead, for that tab only. VITE_API_MOCKING=false leaves the demo out of the build altogether.
- */
-export const MOCKING = import.meta.env.VITE_API_MOCKING !== "false";
+/** The one place the dashboard talks to the API, at the same address (blueprint 05 §3). */
 const BASE = "/api/v1";
-/** Which demo persona this tab is, if any. Per tab, so a client and a staff persona can sit side by side. */
-export const DEMO_SESSION = "viora.demo.session";
-export const inDemo = () => MOCKING && !!sessionStorage.getItem(DEMO_SESSION);
 
 export class ApiError extends Error {
   constructor(
@@ -24,16 +16,6 @@ export class ApiError extends Error {
 }
 
 export async function http<T>(method: "GET" | "POST" | "PATCH", path: string, body?: unknown): Promise<T> {
-  if (MOCKING && (inDemo() || path === "/auth/login")) {
-    const { handle, HttpError } = await import("../mocks/handlers.ts");
-    await new Promise((r) => setTimeout(r, 150 + Math.random() * 300));
-    try {
-      return structuredClone(handle(method, path, body)) as T;
-    } catch (e) {
-      if (e instanceof HttpError) throw new ApiError(e.status, e.code, e.message, e.fields);
-      throw e;
-    }
-  }
   const res = await fetch(BASE + path, {
     method,
     credentials: "same-origin",
@@ -76,7 +58,6 @@ async function sendPart(url: string, part: Blob) {
 /** Sends a file straight to storage, with pictures of its pages if it is a proof, in parts, so a dropped connection repeats only one part. Returns the id to use it by. */
 export async function uploadFile(file: File, purpose: FileKind, jobId?: string, withPages = purpose === "proof") {
   const about = { fileName: file.name, mimeType: file.type, sizeBytes: file.size, purpose, jobId };
-  if (inDemo()) return (await http<{ uploadId: string }>("POST", "/uploads", about)).uploadId;
   addEventListener("beforeunload", stay);
   try {
     report({ name: file.name, percent: 0, ...(withPages ? { preparing: true } : {}) });
@@ -107,14 +88,10 @@ export async function uploadFile(file: File, purpose: FileKind, jobId?: string, 
   }
 }
 
-/** Download a file. Demo: produces a small placeholder file with the right name. */
+/** Storage sends the file as a download, so this page stays open. */
 export async function downloadFile(fileId: string) {
   try {
-    const { name, url } = await http<{ name: string; url?: string }>("GET", `/files/${fileId}/download`);
-    if (url) return location.assign(url); // storage sends it as a download, so this page stays open
-    const demo = URL.createObjectURL(new Blob([`Viora demo placeholder for "${name}".\n`], { type: "text/plain" }));
-    Object.assign(document.createElement("a"), { href: demo, download: `${name}.demo.txt` }).click();
-    URL.revokeObjectURL(demo);
+    location.assign((await http<{ url: string }>("GET", `/files/${fileId}/download`)).url);
   } catch (e) {
     alert(e instanceof ApiError ? e.message : "The download didn't start. Try again.");
   }

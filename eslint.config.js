@@ -5,7 +5,7 @@ import tseslint from "typescript-eslint";
 import reactHooks from "eslint-plugin-react-hooks";
 import globals from "globals";
 
-const DASHBOARD_ONLY = ["react", "react-dom", "react-dom/*", "@radix-ui/*", "@tanstack/*", "msw", "msw/*", "react-hook-form"];
+const DASHBOARD_ONLY = ["react", "react-dom", "react-dom/*", "@radix-ui/*", "@tanstack/*", "react-hook-form"];
 
 export default tseslint.config(
   { ignores: ["**/dist/**", "**/.astro/**", "**/node_modules/**", "docs/**", "apps/dashboard/public/**"] },

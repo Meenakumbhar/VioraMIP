@@ -257,7 +257,7 @@ interface Organisation { id; name; type: OrganisationType; country: string; main
 - Audit log of approvals (who approved which version, and when). Important for white-label accountability.
 - Data retention and GDPR export and delete for client data (UK and EU clients).
 - **Enforce on the server, not just the UI:** org scoping, status transitions, deleting proof versions when a job closes, and the client download lock. The mock API's rules (`apps/dashboard/src/mocks/handlers.ts`) are the reference, and `handlers.test.ts` lists the expected behaviour.
-- **Contract test:** `mocks/contracts.test.ts` checks every read endpoint against `@viora/contracts` for each role. Point it at the real API to accept the backend.
+- **Contract test:** `apps/dashboard/test/contracts.test.ts` checks every read endpoint against `@viora/contracts` for each role. Point it at the real API to accept the backend.
 - Validate every request body with the shared zod schemas (`NewJobRequest`, `JobPatch`, `Agreement.partial()`, …).
 - Cursor paging: the demo returns `nextCursor: null` everywhere. The real API needs it for `/jobs`, `/files`, `/activity` and `/notifications`.
 - Sessions: HttpOnly secure cookie plus CSRF token (the demo uses sessionStorage); real sign-in, invites and password reset.

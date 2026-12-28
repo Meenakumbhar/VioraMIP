@@ -1,7 +1,6 @@
 /**
- * In-browser mock database (DEMO DATA). Seeded with fictional fixtures; persisted to localStorage so
- * two tabs (e.g. client + staff) share one demo world. "Reset demo data" re-seeds.
- * Every email is @example.test — no real people or credentials.
+ * A made-up studio for the automated tests only: never part of the app. Fictional people and clients, every email at
+ * example.test. handle.ts runs the studio's real rules on it.
  */
 import { pastJobs, type Trace } from "./history.ts";
 import type { ActivityEvent, JobStatus, ProofCheck, ProofComment, Role, ServiceCategory } from "@viora/contracts";
@@ -9,9 +8,7 @@ import { DEFAULT_SETTINGS, id, keptAtClose, movedDue, summary, type Db, type DbA
 
 export type * from "@viora/studio";
 
-const KEY = "viora.demo.db.v11"; // bump when the shape changes, so old demo data re-seeds
-
-/** One in this many finished demo jobs had its deadline moved. */
+/** One in this many finished jobs had its deadline moved. */
 const MOVED_EVERY = 18;
 
 function seed(): Db {
@@ -160,7 +157,7 @@ function seed(): Db {
   const proofs: DbProof[] = [];
   const proof = (jobNum: string, version: number, by: string, hours: number, pageCount: number, decision?: DbProof["decision"], note?: string, check: ProofCheck = { status: "passed", by: S("usr_kavya"), at: at(hours + CHECK_HOURS) }, attempt = 1) => {
     const f = file(`${J(jobNum).number.toLowerCase()}-proof-v${version}${attempt > 1 ? `-${attempt}` : ""}.pdf`, "proof", by, jobNum, hours, 9_800_000);
-    const p: DbProof = { id: id("prf"), jobId: J(jobNum).id, version, attempt, check, fileId: f.id, pageCount, createdAt: at(hours), ...(decision ? { decision } : {}), ...(note ? { note } : {}) };
+    const p: DbProof = { id: id("prf"), jobId: J(jobNum).id, version, attempt, check, fileId: f.id, pageCount, pictures: Array.from({ length: pageCount }, () => [800, 1100]), createdAt: at(hours), ...(decision ? { decision } : {}), ...(note ? { note } : {}) };
     proofs.push(p);
     return p;
   };
@@ -316,12 +313,8 @@ function seed(): Db {
   return { settings: { ...DEFAULT_SETTINGS }, users, orgs, jobs, files: files.filter((f) => keptAtClose(f) || !closed.has(f.jobId!)), proofs, comments, messages, activity, notifications, uploads: [], stages, dueChanges, audit, seq: 146 };
 }
 
-export function loadDb(): Db {
-  const raw = localStorage.getItem(KEY);
-  if (raw) return JSON.parse(raw) as Db;
-  const db = seed();
-  saveDb(db);
-  return db;
-}
-export const saveDb = (db: Db) => localStorage.setItem(KEY, JSON.stringify(db));
+/** Kept as text, so nothing a test does to its copy counts until it is saved. */
+let saved = JSON.stringify(seed());
+export const loadDb = () => JSON.parse(saved) as Db;
+export const saveDb = (db: Db) => void (saved = JSON.stringify(db));
 export const resetDb = () => saveDb(seed());

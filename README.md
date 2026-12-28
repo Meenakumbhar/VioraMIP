@@ -5,11 +5,11 @@ Two apps, each on its own hostname:
 | App | Host | Stack | Indexed |
 |---|---|---|---|
 | `apps/site` | vioramemoriesinprints.com | Astro (static, zero JS by default) | yes |
-| `apps/dashboard` | dashboard.vioramemoriesinprints.com | React + Vite (mock data for now) | **no** |
+| `apps/dashboard` | dashboard.vioramemoriesinprints.com | React + Vite | **no** |
 
 `apps/api` is the backend for the dashboard (Hono, hosted on Render). It handles **Sign in with Google**, clients, team, jobs, messages, reports and the activity log in the Neon database. Files go straight from the browser to a private Cloudflare R2 bucket. When a designer sends a proof, their browser draws the page pictures with PDF.js (`apps/dashboard/src/lib/pages.ts`) and uploads them with the file.
 
-`packages/studio` holds the studio's rules: who may see and do what, how a job moves, what is logged. The API runs them on real data and the demo runs the same ones in the browser. All jobs are kept in the API's memory between changes, so after editing the database by hand, run `update studio set rev = rev + 1`.
+`packages/studio` holds the studio's rules: who may see and do what, how a job moves, what is logged. The API runs them on real data; the dashboard's tests run them on a made-up studio (`apps/dashboard/test`), which is never part of the app. All jobs are kept in the API's memory between changes, so after editing the database by hand, run `update studio set rev = rev + 1`.
 
 Shared code lives in `packages/` (`tokens` = design system CSS, `contracts` = zod schemas). The public site never imports dashboard code; lint and `pnpm check:isolation` enforce it. Full plan: [docs/blueprint](docs/blueprint).
 
@@ -26,7 +26,7 @@ pnpm --filter @viora/api migrate         # creates missing tables in Neon, never
 pnpm --filter @viora/api check:services  # checks the keys in .env
 ```
 
-**Dashboard demo:** the sample accounts on the login page run on fictional data in the browser (no backend). Anyone who signs in with Google sees only real data. Sign in with a demo persona on the login page; open a second browser tab as another persona to see both sides (data is shared between tabs, sign-in is per tab). "Reset demo data" in the sidebar restores the starting state. Build with `VITE_API_MOCKING=false` to leave the sample accounts out.
+**Dashboard in dev:** run `pnpm dev:api` too, then sign in with Google. It uses the database in `.env`, so changes are real.
 
 **Public quote form:** posts to `/api/public/v1/enquiries` on the site's own address. The API emails it to `STUDIO_ENQUIRIES_EMAIL` and stores nothing. In dev, run `pnpm dev:api` too: a test inquiry sends a real email. If sending fails, the visitor is offered an email with their answers filled in.
 
@@ -47,9 +47,11 @@ apps/site        public marketing site
 apps/dashboard   client + studio portal
 apps/api         backend API
 packages/tokens  colours, type, spacing, motion (Tailwind v4 @theme)
-packages/contracts  shared zod schemas (enquiry form, enums)
+packages/contracts  shared zod schemas (enquiry form, dashboard, permissions)
+packages/studio  the studio's rules, used by the API
 scripts/         build-output checks
-docs/blueprint   Stage 1 deliverables
+docs/blueprint   plans and decisions
+docs/mockups     sources of the banner videos
 ```
 
 ## Deploying on Vercel

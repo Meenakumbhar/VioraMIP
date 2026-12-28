@@ -1,5 +1,5 @@
 /**
- * Six months of finished demo jobs (fictional), so reports have something real to calculate from.
+ * Six months of finished jobs (fictional), so reports have something real to calculate from.
  * Every figure comes from the saved stage changes, never from a number typed in here.
  */
 import type { JobStatus, ServiceCategory } from "@viora/contracts";
@@ -16,7 +16,7 @@ export interface PastJob {
   rounds: number;
 }
 
-/** Small seeded generator: "Reset demo data" always gives the same history. */
+/** Small seeded generator: every run gives the same history. */
 function random(seed: number) {
   return () => {
     seed = (seed + 0x6d2b79f5) | 0;
@@ -82,7 +82,7 @@ export function pastJobs(): PastJob[] {
       dueHours: delivered + (lateDays ? -lateDays * 24 : 6),
       rounds,
     });
-    rand(); // keeps every later draw, and so the demo figures, as they were when each job also had a price
+    rand(); // keeps every later draw, and so the figures, as they were when each job also had a price
   };
 
   for (const [w, d, r, l] of NORTHSHIRE) add(CLIENTS[0]!, w, d, r, l);

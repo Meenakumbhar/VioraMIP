@@ -1,18 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-// Minimal Web Storage for Node (the mock API persists to local/sessionStorage in the browser).
-class MemStorage {
-  private m = new Map<string, string>();
-  getItem = (k: string) => this.m.get(k) ?? null;
-  setItem = (k: string, v: string) => void this.m.set(k, String(v));
-  removeItem = (k: string) => void this.m.delete(k);
-  clear = () => this.m.clear();
-}
-Object.assign(globalThis, { localStorage: new MemStorage(), sessionStorage: new MemStorage() });
-
-const { handle } = await import("./handlers.ts");
+import { handle, signIn, viewer } from "./handle.ts";
+import { resetDb } from "./world.ts";
 type J = { id: string; status: string; revisions: { used: number }; service: { category: string } };
-const as = (email: string) => handle("POST", "/auth/login", { email, password: "x" });
+const as = (email: string) => signIn(email.split("@")[0]!);
 const err = (fn: () => unknown) => {
   try {
     fn();
@@ -23,10 +14,10 @@ const err = (fn: () => unknown) => {
 };
 const upload = (purpose: string, jobId?: string) => (handle("POST", "/uploads", { fileName: "f.pdf", mimeType: "application/pdf", sizeBytes: 10, purpose, jobId }) as { uploadId: string }).uploadId;
 
-describe("mock API — job lifecycle rules (blueprint 03 §3.2, 07 §4)", () => {
+describe("job lifecycle rules (blueprint 03 §3.2, 07 §4)", () => {
   beforeEach(() => {
-    localStorage.clear();
-    sessionStorage.clear();
+    resetDb();
+    viewer.id = undefined;
   });
 
   it("runs submit → assign → proof → changes → proof → approve → deliver, enforcing the rules", () => {

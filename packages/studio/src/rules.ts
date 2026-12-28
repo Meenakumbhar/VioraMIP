@@ -1,6 +1,6 @@
 /**
  * The studio's rules, one route at a time (docs/blueprint/07 §4 and 09): who may see and do what, how a job moves, what is logged.
- * Pure functions over the lists in db.ts. The API runs them on real data inside a transaction; the demo runs them in the browser.
+ * Pure functions over the lists in db.ts. The API runs them inside a transaction; the dashboard's tests run them on a made-up studio.
  */
 import { can, canClientDownload, clientChanges, ClientPatch, ContactPatch, Invite, isRiskyFile, JobPatch, JobView, LogFilter, SettingsPatch, NewClient, NewClientJob, NewJobRequest, NewUpload, ProofCheckRequest, ProofComment as ProofCommentSchema, ReportFilter, ReportSet, riskyFileMessage, SERVICE_LABEL, TeamInvite, TeamPatch, type ActivityEvent, type ClientOverview, type ClientRecord, type DesignerChoice, type FileKind, type HistoryEvent, type Job, type JobStatus, type LogEntry, type LogKind, type ManagerOverview, type Me, type Permission, type Proof, type Role, type StaffOverview, type StudioSettings, type TeamRecord, type WorkItem, type Workload } from "@viora/contracts";
 import { keptAtClose, id, movedDue, summary, type Db, type DbJob, type DbOrg, type DbProof, type DbUser } from "./db.ts";
@@ -21,12 +21,9 @@ export class HttpError extends Error {
   }
 }
 
-/** What differs between the demo and the real thing. */
 const config = {
   /** False when no file storage is connected. */
   uploads: true,
-  /** Draws a page of a proof. Without it, proofs have no page pictures. */
-  preview: undefined as ((title: string, version: number, page: number, w: number, h: number, booklet: boolean) => string) | undefined,
 };
 export const configure = (c: Partial<typeof config>) => void Object.assign(config, c);
 
@@ -167,19 +164,10 @@ function deleteVersions(db: Db, j: DbJob) {
 }
 
 function toProof(db: Db, u: DbUser, p: DbProof): Proof {
-  const job = db.jobs.find((j) => j.id === p.jobId)!;
   const file = db.files.find((f) => f.id === p.fileId);
-  const tall = job.service.category === "specialist_stationery";
-  const [w, h] = tall ? [700, 990] : [800, 1100];
   const name = p.fileId.replace("fil_", "pages/");
-  const pages = !file
-    ? []
-    : p.pictures
-      ? p.pictures.map(([width, height], i) => ({ number: i + 1, thumbUrl: `${name}/${i + 1}s.jpg`, previewUrl: `${name}/${i + 1}.jpg`, width, height })) // the API turns these names into links
-      : Array.from({ length: config.preview ? p.pageCount : 0 }, (_, i) => {
-          const url = config.preview!(job.title, p.version, i + 1, w, h, tall); // vector demo art, so one image serves both sizes
-          return { number: i + 1, thumbUrl: url, previewUrl: url, width: w, height: h };
-        });
+  // The API turns these names into links
+  const pages = (file && p.pictures ? p.pictures : []).map(([width, height], i) => ({ number: i + 1, thumbUrl: `${name}/${i + 1}s.jpg`, previewUrl: `${name}/${i + 1}.jpg`, width, height }));
   const { fileId: _f, pictures: _p, check, attempt, ...rest } = p;
   // To a client, a proof begins when it reaches them.
   return isStaff(u) ? { ...rest, check, attempt, ...(file ? { file } : {}), pages } : { ...rest, createdAt: check.at ?? p.createdAt, ...(file ? { file } : {}), pages };
@@ -656,7 +644,7 @@ on("POST", "/jobs/:id/proofs", ({ db, params, body }) => {
   const earlier = db.proofs.filter((p) => p.jobId === j.id);
   const version = earlier.filter(released).length + 1; // returned proofs don't use up a number the client would miss
   const attempt = earlier.filter((p) => p.version === version).length + 1;
-  const pageCount = pictures?.length ?? (!config.preview ? 1 : j.service.category === "publication_design" ? 4 : 2);
+  const pageCount = pictures?.length ?? 1;
   const p: DbProof = { id: id("prf"), jobId: j.id, version, attempt, check: { status: "waiting" }, fileId: f.id, pageCount, createdAt: now(), ...(pictures ? { pictures } : {}), ...(note ? { note } : {}) };
   db.proofs.push(p);
   setStatus(db, u, j, "internal_check");

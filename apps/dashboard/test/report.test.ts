@@ -1,19 +1,11 @@
 import type { JobSummary, Report, ReportFigures } from "@viora/contracts";
 import { Report as ReportSchema } from "@viora/contracts";
 import { beforeAll, describe, expect, it } from "vitest";
-import type { Db, DbJob, DbProof, DbStage } from "./db.ts";
+import type { Db, DbJob, DbProof, DbStage } from "./world.ts";
 
-class MemStorage {
-  private m = new Map<string, string>();
-  getItem = (k: string) => this.m.get(k) ?? null;
-  setItem = (k: string, v: string) => void this.m.set(k, String(v));
-  removeItem = (k: string) => void this.m.delete(k);
-  clear = () => this.m.clear();
-}
-Object.assign(globalThis, { localStorage: new MemStorage(), sessionStorage: new MemStorage() });
-const { handle } = await import("./handlers.ts");
-const { reportCsv } = await import("../lib/report.ts");
-const { buildReport } = await import("@viora/studio");
+import { handle, signIn } from "./handle.ts";
+import { reportCsv } from "../src/lib/report.ts";
+import { buildReport } from "@viora/studio";
 
 const NOW = Date.parse("2027-01-15T12:00:00Z");
 const at = (h: number) => new Date(NOW + h * 3_600_000).toISOString();
@@ -61,8 +53,8 @@ describe("figures, checked by hand", () => {
   });
 });
 
-describe("report on the demo data", () => {
-  const as = (who: string) => handle("POST", "/auth/login", { email: `${who}@example.test`, password: "x" });
+describe("report on the made-up studio", () => {
+  const as = (who: string) => signIn(who);
   const report = (qs = "") => ReportSchema.parse(handle("GET", `/reports?${qs}`, undefined)) as Report;
   const count = (qs: string) => (handle("GET", `/jobs?${qs}`, undefined) as { items: JobSummary[] }).items.length;
   beforeAll(() => void as("neha"));
@@ -93,7 +85,7 @@ describe("report on the demo data", () => {
     for (const g of [r.clients, r.services, r.designers]) for (const k of ["delivered", "onTime", "firstTime", "checked", "returned"] as const) expect(g.reduce((n, x) => n + x.figures[k], 0)).toBe(r.current![k]);
     const o = handle("GET", "/overview", undefined) as { performance: { current: { delivered: number; onTimeRate: number; turnaroundDays: number } } };
     expect(o.performance.current).toMatchObject({ delivered: r.current!.delivered, turnaroundDays: r.current!.turnaroundDays, onTimeRate: r.current!.onTime / r.current!.delivered });
-    expect(r.current!.onTimeOriginal).toBeLessThan(r.current!.onTime); // the demo shows moved dates
+    expect(r.current!.onTimeOriginal).toBeLessThan(r.current!.onTime); // some dates were moved
   });
 
   it("puts the same figures in the CSV, and defuses formulas", () => {

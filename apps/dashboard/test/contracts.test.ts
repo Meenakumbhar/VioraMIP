@@ -1,19 +1,12 @@
-/** Phase 7 contract review: every mock GET response must parse against @viora/contracts, for every role. */
+/** Phase 7 contract review: every GET response must parse against @viora/contracts, for every role. */
 import { ActivityEvent, ClientOverview, ClientRecord, HistoryEvent, FileRef, Job, JobSummary, ManagerOverview, Me, Message, Notification, Organisation, Proof, ProofComment, StaffOverview, TeamRecord } from "@viora/contracts";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
-class MemStorage {
-  private m = new Map<string, string>();
-  getItem = (k: string) => this.m.get(k) ?? null;
-  setItem = (k: string, v: string) => void this.m.set(k, String(v));
-  removeItem = (k: string) => void this.m.delete(k);
-  clear = () => this.m.clear();
-}
-Object.assign(globalThis, { localStorage: new MemStorage(), sessionStorage: new MemStorage() });
-const { handle } = await import("./handlers.ts");
+import { handle, signIn, viewer } from "./handle.ts";
+import { resetDb } from "./world.ts";
 
-/** Lists: every item must match (cursor paging isn't used by the demo yet). */
+/** Lists: every item must match (cursor paging isn't used yet). */
 const Page = <T extends z.ZodType>(item: T) => z.object({ items: z.array(item) });
 const check = <T extends z.ZodType>(schema: T, path: string) => {
   const r = schema.safeParse(handle("GET", path, undefined));
@@ -23,9 +16,9 @@ const check = <T extends z.ZodType>(schema: T, path: string) => {
 
 describe.each(["priya@example.test", "arjun@example.test", "kavya@example.test", "vikram@example.test", "neha@example.test"])("contracts as %s", (email) => {
   beforeAll(() => {
-    localStorage.clear();
-    sessionStorage.clear();
-    handle("POST", "/auth/login", { email, password: "x" });
+    resetDb();
+    viewer.id = undefined;
+    signIn(email.split("@")[0]!);
   });
 
   it("session, account and notifications", () => {

@@ -1,25 +1,12 @@
 import logo from "@viora/tokens/logo.webp";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useState, type FormEvent } from "react";
-import { useLogin } from "../api.ts";
-import { googleError, googleReady, startGoogle } from "../lib/google.ts";
-import { MOCKING } from "../lib/http.ts";
+import { useMutation } from "@tanstack/react-query";
+import { useSearch } from "@tanstack/react-router";
+import { useEffect } from "react";
+import { googleError, startGoogle, wakeServer } from "../lib/google.ts";
 import { LoginDoodle } from "../components/LoginDoodle.tsx";
 import { Button } from "../components/ui/Button.tsx";
-import { TextField } from "../components/ui/Field.tsx";
 import { Icon } from "../components/ui/Icon.tsx";
 import { FormError } from "../components/ui/States.tsx";
-
-/** Fictional demo personas (mock API only). */
-const PERSONAS = [
-  { email: "priya@example.test", name: "Priya Shah", role: "Client · Northshire Press" },
-  { email: "grace@example.test", name: "Grace Okafor", role: "Client · Meridian Funeral Care" },
-  { email: "arjun@example.test", name: "Arjun Mehta", role: "Viora studio · Designer" },
-  { email: "kavya@example.test", name: "Kavya Menon", role: "Viora studio · Proofreader" },
-  { email: "vikram@example.test", name: "Vikram Iyer", role: "Viora studio · Admin" },
-  { email: "neha@example.test", name: "Neha Patel", role: "Viora studio · Owner" },
-];
 
 const GoogleMark = () => (
   <svg viewBox="0 0 48 48" className="size-5" aria-hidden="true">
@@ -31,23 +18,9 @@ const GoogleMark = () => (
 );
 
 export default function Login() {
-  const login = useLogin();
-  const navigate = useNavigate();
   const { error } = useSearch({ from: "/login" });
-  const ready = useQuery({ queryKey: ["google-ready"], queryFn: googleReady, staleTime: Infinity });
   const google = useMutation({ mutationFn: startGoogle });
-  const [email, setEmail] = useState("");
-
-  async function signIn(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const fd = new FormData(e.currentTarget);
-    await login.mutateAsync({ email: String(fd.get("email")), password: String(fd.get("password")) });
-    navigate({ to: "/" });
-  }
-  async function asPersona(email: string) {
-    await login.mutateAsync({ email, password: "demo" });
-    navigate({ to: "/" });
-  }
+  useEffect(wakeServer, []);
 
   return (
     <div className="grid min-h-svh lg:grid-cols-2">
@@ -78,43 +51,12 @@ export default function Login() {
         <div className="w-full max-w-sm rounded-md border border-rule bg-white p-8 shadow-1">
           <img src={logo} width={501} height={256} alt="Viora Memories in Prints" className="mb-6 h-24 w-auto lg:hidden" />
           <h2 className="text-2xl font-bold text-navy">Sign In</h2>
-          <p className="mt-1 mb-6 text-small text-muted">Use the email your Viora contact invited.</p>
+          <p className="mt-1 mb-6 text-small text-muted">Use the Google account with the email your Viora contact invited.</p>
           <FormError error={google.error ?? (error ? new Error(googleError(error)) : null)} />
-          {ready.data && (
-            <>
-              <Button variant="secondary" className="mt-4 w-full" onClick={() => google.mutate()} loading={google.isPending || google.isSuccess}>
-                <GoogleMark />
-                Sign in with Google
-              </Button>
-              <p className="my-5 flex items-center gap-3 text-xs text-muted before:h-px before:flex-1 before:bg-rule after:h-px after:flex-1 after:bg-rule">or</p>
-            </>
-          )}
-          <form onSubmit={signIn} className="grid gap-4">
-            <TextField label="Email" name="email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
-            <TextField label="Password" name="password" type="password" autoComplete="current-password" required />
-            <p className="-mt-1 text-right text-xs text-muted">Forgot password? (coming soon)</p>
-            <FormError error={login.error} />
-            <Button type="submit" loading={login.isPending}>
-              Sign in
-            </Button>
-          </form>
-
-          {MOCKING && (
-            <div className="mt-6 rounded-sm border border-dashed border-input-border p-4">
-              <p className="text-xs font-semibold tracking-wider text-navy uppercase">Demo mode — sign in as</p>
-              <ul className="mt-3 grid gap-2">
-                {PERSONAS.map((p) => (
-                  <li key={p.email}>
-                    <button type="button" onClick={() => asPersona(p.email)} disabled={login.isPending} className="w-full rounded-sm border border-rule px-3 py-2 text-left text-small hover:border-blue hover:bg-blue-50">
-                      <span className="font-semibold text-navy">{p.name}</span>
-                      <span className="block text-xs text-muted">{p.role}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-3 text-xs text-muted">Fictional demo accounts. Any password works with a demo email.</p>
-            </div>
-          )}
+          <Button variant="secondary" className="mt-4 w-full" onClick={() => google.mutate()} loading={google.isPending || google.isSuccess}>
+            <GoogleMark />
+            Sign in with Google
+          </Button>
         </div>
       </section>
     </div>

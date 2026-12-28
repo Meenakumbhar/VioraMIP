@@ -34,13 +34,13 @@ function scan(dir, rules) {
 scan("apps/site/dist", [
   ["dashboard URL other than the client login link", /dashboard\.vioramemoriesinprints\.com(?!\/login(?=["'?#\s<]))[^"'\s<]*/],
   ["React runtime on the public site", /react-dom|__REACT_DEVTOOLS|react\.production/],
-  ["dashboard-only library", /@radix-ui|@tanstack|mockServiceWorker|\bmsw\b/],
+  ["dashboard-only library", /@radix-ui|@tanstack/],
   ["dashboard API path", /\/api\/v1\//],
 ]);
 
-// 2. Dashboard: no mock worker in production, and it must be noindex.
+// 2. Dashboard: no made-up test data, and it must be noindex.
 scan("apps/dashboard/dist", [
-  ["mock service worker in a production build", /mockServiceWorker\.js/],
+  ["made-up test data", /@example\.test|usr_neha|Northshire/],
 ]);
 const dashIndex = "apps/dashboard/dist/index.html";
 if (existsSync(dashIndex) && !/<meta name="robots" content="noindex, nofollow"/.test(readFileSync(dashIndex, "utf8"))) {

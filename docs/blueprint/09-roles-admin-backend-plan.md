@@ -1,6 +1,6 @@
 # 09 · Roles, Admin, Reports and Backend Plan
 
-> Status: **steps A1 to A6 are built on demo data; everything else is planning** · Written 2026-12-27
+> Status: **A1 to A6 and the backend are built; what is left is marked in the tables below. The demo was removed on 2026-12-28** · Written 2026-12-27
 >
 > This file replaces the role table in 03 §3.1, extends the job stages in 03 §3.2, and proposes a change to the hosting plan in 03 §4.1 and 05 §5. The rest of 01–08 still applies.
 
@@ -10,11 +10,11 @@
 
 ## 1. Where we are today
 
-- The dashboard is a **demo in the browser**. There is no server, database, real login or real file storage yet.
+- The dashboard runs on **real data only**: Google sign-in, the API on Render, the Neon database and R2 file storage.
 - It has the five roles in §2, checked against one shared list: [permissions.ts](../../packages/contracts/src/permissions.ts).
 - Designers and proofreaders see only their own jobs. Clients see "Viora studio" instead of team names.
 - Stage changes, due date changes and an activity log are saved. Reports are worked out from them.
-- Demo data covers six months.
+- The automated tests use a made-up studio (`apps/dashboard/test`). It is never part of the app.
 - Owners and admins can add, edit, archive and restore clients, manage contacts, create jobs for a client, and manage the team (rules in §4).
 - **No money in the system (decided 2026-12-27).** Prices, contracts, credit and invoices are agreed by email, outside the website and dashboard. The quote value built earlier was removed, and so were the money switch and the Money screen (A7).
 - Every change is in the activity log, with search, filters and CSV. Tests fail if a permitted action changes something without logging it.

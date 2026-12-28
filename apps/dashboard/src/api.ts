@@ -1,11 +1,10 @@
 /**
- * Service layer + TanStack Query hooks. Screens use these hooks only — never http() or the mocks directly,
- * so swapping the mock API for the real backend changes nothing here.
+ * Service layer + TanStack Query hooks. Screens use these hooks only, never http() directly.
  */
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { ActivityEvent, ClientOverview, ClientPatch, ClientRecord, ContactPatch, DesignerChoice, FileRef, HistoryEvent, Invite, Job, JobPatch, JobStatus, JobSummary, JobView, LogEntry, LogFilter, ManagerOverview, Me, Message, NewClient, NewClientDefaults, NewClientJob, NewJobRequest, Notification, Organisation, Proof, ProofCheckRequest, ProofComment, Report, ReportFilter, ReportSet, StaffOverview, TeamInvite, TeamPatch, TeamRecord, SettingsPatch, StudioSettings } from "@viora/contracts";
 import { endGoogle } from "./lib/google.ts";
-import { ApiError, DEMO_SESSION, http, inDemo, uploadFile } from "./lib/http.ts";
+import { ApiError, http, uploadFile } from "./lib/http.ts";
 
 type Page<T> = { items: T[]; nextCursor: string | null };
 export type FileWithJob = FileRef & { job: JobSummary };
@@ -26,25 +25,10 @@ export const sessionQuery = {
 };
 export const useMe = () => useQuery(sessionQuery).data!;
 
-export function useLogin() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (v: { email: string; password: string }) => http<{ user: Me }>("POST", "/auth/login", v),
-    onSuccess: (r) => {
-      qc.clear();
-      qc.setQueryData(["session"], r.user);
-    },
-  });
-}
 export async function logout(qc: QueryClient) {
-  if (inDemo()) sessionStorage.removeItem(DEMO_SESSION);
-  else await endGoogle();
+  await endGoogle();
   qc.clear();
   qc.setQueryData(["session"], null);
-}
-export async function resetDemo(qc: QueryClient) {
-  await http("POST", "/demo/reset");
-  await qc.invalidateQueries();
 }
 
 // ---------------------------------------------------------------- reads

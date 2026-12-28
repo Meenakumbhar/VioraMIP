@@ -5,7 +5,7 @@ import { EngagementModel, JobStatus, OrganisationType, Role, SERVICE_LABEL, Serv
 export const DOWNLOADABLE_STATUSES = ["printing", "delivered", "closed"] as const satisfies readonly JobStatus[];
 export const canClientDownload = (status: JobStatus) => (DOWNLOADABLE_STATUSES as readonly string[]).includes(status);
 
-/** Dashboard API shapes. Spec: docs/blueprint/07-api-contracts-draft.md §2, §4. Mock API and future backend both implement these. */
+/** Dashboard API shapes. Spec: docs/blueprint/07-api-contracts-draft.md §2, §4. */
 
 export const UserSummary = z.object({ id: z.string(), name: z.string(), role: Role });
 export type UserSummary = z.infer<typeof UserSummary>;

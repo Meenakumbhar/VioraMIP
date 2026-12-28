@@ -11,8 +11,7 @@ import { Avatar, Panel } from "../components/ui/Panel.tsx";
 import { Empty, ErrorState, FormError, Loading, PageHeader } from "../components/ui/States.tsx";
 import { Tag, ViewButtons } from "../components/ui/Views.tsx";
 import { describeLoad, WorkBars, WorkLink } from "../components/WorkBars.tsx";
-import { inviteNote } from "../lib/google.ts";
-import { inDemo } from "../lib/http.ts";
+import { INVITE_NOTE } from "../lib/google.ts";
 import { fmtDate, plural } from "../lib/format.ts";
 
 type TeamRole = TeamInvite["role"];
@@ -63,7 +62,7 @@ export default function Team() {
       <FormError error={patch.error} />
       {patch.isSuccess && (
         <p role="status" className="mb-4 text-small font-semibold text-success">
-          Invite sent again to {patch.data.name}.{inDemo() && " (The demo doesn't send real emails.)"}
+          Invite sent again to {patch.data.name}.
         </p>
       )}
       <div className="grid items-start gap-5 lg:grid-cols-3">
@@ -152,7 +151,7 @@ function InvitePerson({ seniors, close }: { seniors: boolean; close: () => void 
       <TextField label="Name" name="name" required maxLength={100} />
       <TextField label="Email" name="email" type="email" required />
       <SelectField label="Role" name="role" {...(seniors ? {} : { hint: "Only an owner can add admins and owners." })} options={ROLES.filter((r) => seniors || !senior(r.value))} />
-      <p className="text-small text-muted">{inviteNote()}</p>
+      <p className="text-small text-muted">{INVITE_NOTE}</p>
       <p className="rounded-md bg-blue-50 p-3 text-small">
         Inviting a client? Go to{" "}
         <Link to="/clients" className="font-semibold text-navy underline">

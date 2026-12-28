@@ -2,20 +2,12 @@
 import type { ActivityEvent, Job, JobSummary, Proof, ProofComment } from "@viora/contracts";
 import { beforeEach, describe, expect, it } from "vitest";
 
-class MemStorage {
-  private m = new Map<string, string>();
-  getItem = (k: string) => this.m.get(k) ?? null;
-  setItem = (k: string, v: string) => void this.m.set(k, String(v));
-  removeItem = (k: string) => void this.m.delete(k);
-  clear = () => this.m.clear();
-}
-Object.assign(globalThis, { localStorage: new MemStorage(), sessionStorage: new MemStorage() });
-const { handle } = await import("./handlers.ts");
-const { loadDb, saveDb } = await import("./db.ts");
+import { handle, signIn, viewer } from "./handle.ts";
+import { loadDb, saveDb } from "./world.ts";
 
 const WHO = { owner: "neha", admin: "vikram", designer: "arjun", proofreader: "kavya", client: "priya" } as const;
 type R = keyof typeof WHO;
-const as = (r: R) => void handle("POST", "/auth/login", { email: `${WHO[r]}@example.test`, password: "x" });
+const as = (r: R) => void signIn(WHO[r]);
 const get = <T>(path: string) => handle("GET", path, undefined) as T;
 const list = <T>(path: string) => get<{ items: T[] }>(path).items;
 const status = (fn: () => unknown) => {
@@ -40,7 +32,7 @@ const setStage = (s: Job["status"]) => {
 // Seed once and restore the copy: building six months of history for every case is slow.
 const seeded = JSON.stringify(loadDb());
 beforeEach(() => {
-  sessionStorage.clear();
+  viewer.id = undefined;
   saveDb(JSON.parse(seeded));
 });
 
@@ -58,11 +50,11 @@ const invite = (role: string) => handle("POST", "/team/invites", { name: "New Pe
 
 /** Puts an unchecked proof on J, uploaded by its designer, whoever is signed in. */
 const waiting = () => {
-  const session = sessionStorage.getItem("viora.demo.session")!;
+  const session = viewer.id;
   as("designer");
   setStage("in_design");
   const p = sendProof();
-  sessionStorage.setItem("viora.demo.session", session);
+  viewer.id = session;
   return p.id;
 };
 const sendProof = () => handle("POST", `/jobs/${job(J).id}/proofs`, { uploadId: upload("proof", job(J).id) }) as Proof;

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { dayDiff } from "../lib/format.ts";
+import { dayDiff } from "../src/lib/format.ts";
 import { deliveryPerformance } from "@viora/studio";
 
 const now = Date.parse("2027-01-15T12:00:00Z");

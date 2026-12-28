@@ -1,7 +1,10 @@
 import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { handle, signIn as startAs, viewer } from "../apps/dashboard/test/handle.ts";
+import { resetDb } from "../apps/dashboard/test/world.ts";
 import { EnquiryRequest } from "../packages/contracts/src/enquiry.ts";
+import { HttpError } from "../packages/studio/src/rules.ts";
 
 const SITE = "http://localhost:4400";
 const DASH = "http://localhost:5400";
@@ -26,11 +29,11 @@ test.describe("public site", () => {
   }
 });
 
-test("home: the newspaper page builds as you scroll, and is finished without motion", async ({ page }) => {
+test("home: the newspaper pages fan out as you scroll, and are all there without motion", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 800 });
   await page.goto(SITE);
-  const stamp = page.locator(".ready");
-  const opacity = () => stamp.evaluate((e) => Number(getComputedStyle(e).opacity));
+  const last = page.locator(".page-2");
+  const opacity = () => last.evaluate((e) => Number(getComputedStyle(e).opacity));
   await page.locator("#np-title").evaluate((e) => scrollTo({ top: e.getBoundingClientRect().top + scrollY - innerHeight * 0.8, behavior: "instant" }));
   await expect.poll(opacity).toBe(0);
   await page.locator("#np-title").evaluate((e) => scrollTo({ top: e.getBoundingClientRect().top + scrollY - 140, behavior: "instant" }));
@@ -89,11 +92,30 @@ test("quote form: sends the answers, and offers email when sending fails", async
   expect(EnquiryRequest.safeParse(got).success).toBe(true);
 });
 
+/** Signs in as someone in the made-up studio (apps/dashboard/test). The API's part is played here, on the studio's real rules. */
 const signIn = async (page: Page, name: string) => {
-  await page.goto(DASH + "/login");
-  await page.getByRole("button", { name: new RegExp(name) }).click();
-  await page.waitForURL(DASH + "/");
+  startAs(name);
+  const { id } = viewer;
+  await page.route("**/pages/*/*.jpg", (r) => r.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1100"><rect width="100%" height="100%" fill="#fff"/></svg>' }));
+  await page.route("**/storage/**", (r) => r.fulfill({ body: "x", headers: { "content-disposition": `attachment; filename="${new URL(r.request().url()).pathname.split("/").pop()}"` } }));
+  await page.route("**/api/v1/**", (r) => {
+    const { pathname, search } = new URL(r.request().url());
+    const path = pathname.slice("/api/v1".length);
+    if (path.endsWith("/stored")) return r.fulfill({ status: 204 });
+    viewer.id = id;
+    try {
+      const said = handle(r.request().method(), path + search, r.request().postDataJSON() ?? undefined) as Record<string, unknown> | undefined;
+      if (path === "/uploads") Object.assign(said!, { multipart: "m1", partSize: 1024 ** 2, urls: ["/storage/part"], pictures: [] });
+      if (path.endsWith("/download")) said!.url = `/storage/${said!.name}`;
+      return said ? r.fulfill({ json: said }) : r.fulfill({ status: 204 });
+    } catch (e) {
+      if (!(e instanceof HttpError)) throw e;
+      return r.fulfill({ status: e.status, json: { error: { code: e.code, message: e.message, fields: e.fields } } });
+    }
+  });
+  await page.goto(DASH + "/");
 };
+test.beforeEach(resetDb);
 
 test("banner videos: play, pause, fit the phone, and wait for people who want less motion", async ({ page }) => {
   const asked: string[] = [];
@@ -128,11 +150,13 @@ test("dashboard login", async ({ page }) => {
   await scan(page, "/login");
 });
 
-test("sign in with Google: only where the API answers, refused, then let in, then out", async ({ page }) => {
+test("sign in with Google: no answer, refused, then let in, then out", async ({ page }) => {
   await page.goto(DASH + "/login");
   const button = page.getByRole("button", { name: "Sign in with Google" });
-  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
-  await expect(button).toHaveCount(0);
+  await expect(page.locator("input")).toHaveCount(0); // no passwords, no sample accounts
+  await page.route("**/api/auth/sign-in/social", (r) => r.abort());
+  await button.click();
+  await expect(page.getByRole("alert")).toContainText("isn't answering");
 
   let signedOut = false;
   await page.route("**/api/auth/ok", (r) => r.fulfill({ json: { ok: true } }));
@@ -164,7 +188,6 @@ test("sign in with Google: only where the API answers, refused, then let in, the
   await scan(page, "/login with Google");
   await button.click();
   await page.waitForURL(DASH + "/");
-  await expect(page.getByRole("button", { name: /reset demo/i })).toHaveCount(0);
   await scan(page, "a new studio with no jobs");
   await page.goto(DASH + "/jobs/new");
   await expect(page.getByText("Files can't be uploaded right now")).toBeVisible();
@@ -514,7 +537,7 @@ test("closing a job deletes its proof versions and keeps the final file", async 
   await page.goto(DASH + "/jobs");
   await page.getByRole("link", { name: "Annual report 2026" }).first().click();
   await page.getByRole("link", { name: /^brief$/i }).click();
-  await page.locator('input[type="file"][multiple]').setInputFiles({ name: "annual-report-final.pdf", mimeType: "application/pdf", buffer: Buffer.from("demo") });
+  await page.locator('input[type="file"][multiple]').setInputFiles({ name: "annual-report-final.pdf", mimeType: "application/pdf", buffer: Buffer.from("x") });
   await expect(page.getByRole("link", { name: /^files 4$/i })).toBeVisible();
   await page.getByRole("button", { name: "Mark delivered & notify client" }).click();
   await page.getByRole("button", { name: "Close job" }).click();
@@ -590,7 +613,7 @@ test("client overview: finished files, not the studio's figures", async ({ page 
   await expect(ready.getByRole("listitem")).toHaveCount(5);
   await expect(page.getByText(/Delivery performance|Turnaround/)).toHaveCount(0);
   const [file] = await Promise.all([page.waitForEvent("download"), ready.getByRole("button", { name: /^Download/ }).first().click()]);
-  expect(file.suggestedFilename()).toContain(".demo.txt");
+  expect(file.suggestedFilename()).toBe("social-pack-jan.zip");
   await ready.getByRole("link", { name: /^All \d+ files$/ }).click();
   await expect(page).toHaveURL(DASH + "/files");
 });

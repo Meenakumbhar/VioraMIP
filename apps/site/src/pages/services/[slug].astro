@@ -31,7 +31,7 @@ const FORMATS = [
     lead={s.summary}
     crumbs={[{ href: "/", label: "Home" }, { href: "/services", label: "Services" }, { label: s.short }]}
   >
-    <ServiceImage slot="visual" service={s.key} n={DETAIL_NO[s.key]} height={360} class="max-lg:h-[260px]!" />
+    <ServiceImage slot="visual" n={DETAIL_NO[s.key]} height={360} class="max-lg:h-[260px]!" />
   </PageHero>
 
   <Section theme="white">

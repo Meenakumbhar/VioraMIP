@@ -1,4 +1,4 @@
-/** Everything the rules work on, as plain lists. The API fills these from Postgres, the demo from the browser's storage. */
+/** Everything the rules work on, as plain lists. The API fills these from Postgres. */
 import type { ActivityEvent, Agreement, FileRef, Job, JobStatus, Message, Notification, OrganisationType, Proof, ProofCheck, ProofComment, ServiceCategory, StudioSettings, TeamMember } from "@viora/contracts";
 import { fmtDate } from "./format.ts";
 
@@ -41,7 +41,7 @@ export interface DbUpload {
   byId: string;
   jobId?: string;
   at: string;
-  /** Set until the whole file has reached storage. The demo sends nothing, so it never sets this. */
+  /** Set until the whole file has reached storage. */
   waiting?: true;
   /** How many page pictures were promised, and their sizes once they are there. */
   pages?: number;

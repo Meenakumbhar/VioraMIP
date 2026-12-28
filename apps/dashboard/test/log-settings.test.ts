@@ -2,25 +2,17 @@
 import { LogEntry, StudioSettings, type ClientRecord, type LogFilter, type Me } from "@viora/contracts";
 import { beforeEach, describe, expect, it } from "vitest";
 
-class MemStorage {
-  private m = new Map<string, string>();
-  getItem = (k: string) => this.m.get(k) ?? null;
-  setItem = (k: string, v: string) => void this.m.set(k, String(v));
-  removeItem = (k: string) => void this.m.delete(k);
-  clear = () => this.m.clear();
-}
-Object.assign(globalThis, { localStorage: new MemStorage(), sessionStorage: new MemStorage() });
-const { handle } = await import("./handlers.ts");
-const { loadDb: db, saveDb } = await import("./db.ts");
-const { logCsv } = await import("../lib/report.ts");
+import { handle, signIn, viewer } from "./handle.ts";
+import { loadDb as db, saveDb } from "./world.ts";
+import { logCsv } from "../src/lib/report.ts";
 
 const seeded = JSON.stringify(db());
 beforeEach(() => {
-  sessionStorage.clear();
+  viewer.id = undefined;
   saveDb(JSON.parse(seeded));
   as("neha");
 });
-const as = (name: string) => handle("POST", "/auth/login", { email: `${name}@example.test`, password: "x" });
+const as = (name: string) => signIn(name);
 const get = <T>(path: string) => handle("GET", path, undefined) as T;
 const log = (f: Partial<LogFilter> = {}) => get<{ items: LogEntry[]; total: number }>(`/log?${new URLSearchParams(Object.entries({ days: 0, ...f }).map(([k, v]) => [k, String(v)]))}`);
 const code = (fn: () => unknown) => {

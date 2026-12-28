@@ -1,6 +1,6 @@
 # 05 · Tech Stack
 
-> Stage 1 blueprint · Status: **awaiting approval**
+> Stage 1 blueprint, kept for history. The mock API and demo sign-in described here were removed on 2026-12-28; see 09.
 
 ## 1. Decision summary
 

@@ -2,23 +2,15 @@
 import type { ActivityEvent, ClientRecord, HistoryEvent, Job, Organisation, TeamRecord } from "@viora/contracts";
 import { beforeEach, describe, expect, it } from "vitest";
 
-class MemStorage {
-  private m = new Map<string, string>();
-  getItem = (k: string) => this.m.get(k) ?? null;
-  setItem = (k: string, v: string) => void this.m.set(k, String(v));
-  removeItem = (k: string) => void this.m.delete(k);
-  clear = () => this.m.clear();
-}
-Object.assign(globalThis, { localStorage: new MemStorage(), sessionStorage: new MemStorage() });
-const { handle } = await import("./handlers.ts");
-const { loadDb: db, saveDb } = await import("./db.ts");
+import { handle, signIn, viewer } from "./handle.ts";
+import { loadDb as db, saveDb } from "./world.ts";
 
 const seeded = JSON.stringify(db());
 beforeEach(() => {
-  sessionStorage.clear();
+  viewer.id = undefined;
   saveDb(JSON.parse(seeded));
 });
-const as = (name: string) => handle("POST", "/auth/login", { email: `${name}@example.test`, password: "x" });
+const as = (name: string) => signIn(name);
 const get = <T>(path: string) => handle("GET", path, undefined) as T;
 const patch = (path: string, body: object) => handle("PATCH", path, body);
 const refused = (fn: () => unknown) => {
@@ -48,15 +40,15 @@ describe("clients", () => {
     const kept = [db().jobs.length, db().files.length, db().activity.length];
 
     as("grace");
-    const session = sessionStorage.getItem("viora.demo.session")!;
+    const session = viewer.id;
     as("vikram");
     patch("/organisations/org_meridian", { archived: true });
     expect([db().jobs.length, db().files.length, db().activity.length]).toEqual(kept);
     for (const [path, body] of [["/invites", { name: "A", email: "a@example.test" }], ["/jobs", { ...request, dueAt: soon(), askedById: "usr_grace" }]] as const) expect(refused(() => handle("POST", `/organisations/org_meridian${path}`, body))).toBe("archived");
     expect(refused(() => patch("/organisations/org_meridian", { name: "New name" }))).toBe("archived");
-    sessionStorage.setItem("viora.demo.session", session); // already signed in when it happened
+    viewer.id = session; // already signed in when it happened
     expect(refused(() => get("/jobs"))).toBe("unauthenticated");
-    expect(refused(() => as("grace"))).toBe("invalid_credentials");
+    expect(refused(() => as("grace"))).toBe("refused");
 
     as("vikram");
     patch("/organisations/org_meridian", { archived: false });
@@ -91,12 +83,12 @@ describe("clients", () => {
 
   it("signs a contact out at once, and hides them from their colleagues", () => {
     as("tom");
-    const session = sessionStorage.getItem("viora.demo.session")!;
+    const session = viewer.id;
     as("vikram");
     patch("/organisations/org_northshire/contacts/usr_tom", { active: false });
     expect(refused(() => patch("/organisations/org_northshire/contacts/usr_grace", { active: false }))).toBe("not_found"); // another client's
     expect(refused(() => patch("/organisations/org_northshire/contacts/usr_arjun", { active: false }))).toBe("not_found"); // not a contact at all
-    sessionStorage.setItem("viora.demo.session", session);
+    viewer.id = session;
     expect(refused(() => get("/jobs"))).toBe("unauthenticated");
     as("priya");
     expect(get<Organisation>("/organisation").contacts.map((c) => c.name)).toEqual(["Priya Shah"]);
@@ -150,7 +142,7 @@ describe("a job made for a client", () => {
 describe("team", () => {
   it("deactivates someone only with their open jobs handed over", () => {
     as("sneha");
-    const session = sessionStorage.getItem("viora.demo.session")!;
+    const session = viewer.id;
     as("vikram");
     const past = db().jobs.filter((j) => j.assignee?.id === "usr_sneha" && DONE.includes(j.status)).length;
     const theirs = open((j) => j.assignee?.id === "usr_sneha").map((j) => j.id);
@@ -162,7 +154,7 @@ describe("team", () => {
     expect(patch("/team/usr_sneha", { active: false, designerId: "usr_rahul" })).toMatchObject({ active: false, designing: 0 });
     expect(theirs.every((id) => db().jobs.find((j) => j.id === id)!.assignee!.id === "usr_rahul")).toBe(true);
     expect(db().jobs.filter((j) => j.assignee?.id === "usr_sneha")).toHaveLength(past); // finished work keeps the name
-    sessionStorage.setItem("viora.demo.session", session);
+    viewer.id = session;
     expect(refused(() => get("/jobs"))).toBe("unauthenticated");
     as("vikram");
     patch("/team/usr_sneha", { active: true });

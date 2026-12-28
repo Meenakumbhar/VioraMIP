@@ -1,17 +1,10 @@
 import type { JobSummary, ManagerOverview } from "@viora/contracts";
 import { beforeEach, describe, expect, it } from "vitest";
-import type { DbJob, DbStage } from "./db.ts";
+import type { DbJob, DbStage } from "./world.ts";
 
-class MemStorage {
-  private m = new Map<string, string>();
-  getItem = (k: string) => this.m.get(k) ?? null;
-  setItem = (k: string, v: string) => void this.m.set(k, String(v));
-  removeItem = (k: string) => void this.m.delete(k);
-  clear = () => this.m.clear();
-}
-Object.assign(globalThis, { localStorage: new MemStorage(), sessionStorage: new MemStorage() });
-const { handle } = await import("./handlers.ts");
-const { openJobs, usualTimes } = await import("@viora/studio");
+import { handle, signIn } from "./handle.ts";
+import { loadDb, saveDb } from "./world.ts";
+import { openJobs, usualTimes } from "@viora/studio";
 
 const NOW = Date.parse("2027-01-15T12:00:00Z");
 const at = (h: number) => new Date(NOW + h * 3_600_000).toISOString();
@@ -52,7 +45,7 @@ describe("which jobs need a decision", () => {
 });
 
 describe("managers' overview", () => {
-  beforeEach(() => handle("POST", "/auth/login", { email: "neha@example.test", password: "x" }));
+  beforeEach(() => signIn("neha"));
   const overview = () => handle("GET", "/overview", undefined) as ManagerOverview;
   const count = (qs: string) => (handle("GET", `/jobs?${qs}`, undefined) as { items: JobSummary[] }).items.length;
 
@@ -76,7 +69,7 @@ describe("managers' overview", () => {
     expect(o.performance.current!.delivered).toBe(count("view=delivered_12w"));
   });
 
-  it("puts overdue jobs first and names the clients in the demo that need watching", () => {
+  it("puts overdue jobs first and names the clients that need watching", () => {
     const o = overview();
     expect(o.attention.slice(0, 2).map((a) => a.reasons[0])).toEqual(["overdue", "overdue"]);
     expect(o.clients.map((c) => c.organisation.name)).toEqual(["Meridian Funeral Care", "Calder Print Works", "Harborline Agency"]);
@@ -84,7 +77,7 @@ describe("managers' overview", () => {
 
   it("is for managers only, lists included", () => {
     for (const who of ["arjun", "kavya", "priya"]) {
-      handle("POST", "/auth/login", { email: `${who}@example.test`, password: "x" });
+      signIn(who);
       expect(handle("GET", "/overview", undefined)).not.toHaveProperty("workload");
       expect(() => handle("GET", "/jobs?view=attention", undefined)).toThrow();
     }
@@ -94,10 +87,10 @@ describe("managers' overview", () => {
   });
 
   it("copes with an empty studio", () => {
-    const before = localStorage.getItem("viora.demo.db.v11")!;
-    localStorage.setItem("viora.demo.db.v11", JSON.stringify({ ...JSON.parse(before), jobs: [], stages: [], proofs: [] }));
+    const before = loadDb();
+    saveDb({ ...before, jobs: [], stages: [], proofs: [] });
     const o = overview();
-    localStorage.setItem("viora.demo.db.v11", before);
+    saveDb(before);
     expect(o).toMatchObject({ counts: { open: 0, attention: 0, onTrack: 0, onHold: 0 }, attention: [], clients: [], performance: { current: null } });
   });
 });

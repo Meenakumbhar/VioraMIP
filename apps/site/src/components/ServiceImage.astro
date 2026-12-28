@@ -1,17 +1,13 @@
 ---
 /**
- * Service image block. Until real, permission-cleared work samples arrive, each service shows an
- * illustrative design composition drawn in HTML/CSS (zero image bytes, no layout shift). It is labelled
- * "Illustrative concept" and uses neutral names only, so it is never mistaken for client work.
- * To use a real picture, save it in src/assets/work under its slot number: 01.jpg, 02.png and so on (extra zeros are fine).
- * Pieces are sized in em; the font-size scales with `height`, so one composition works at every size.
+ * A work picture that scrolls inside its box. Pictures are chosen by slot number: slot 1 is src/assets/work/001.webp and
+ * so on (extra zeros are fine). To change one, replace its file and update its description below.
  */
 import { Image } from "astro:assets";
 import type { ImageMetadata } from "astro";
 
 export type ServiceKey = "A" | "B" | "C" | "D" | "E" | "F" | "G";
-/** Image slot numbers, shown on the placeholder label so real photos can be supplied by number.
- *  CARD = the service's main image (service cards, related cards, services list). DETAIL = the service page hero. */
+/** CARD = the service's main image (service cards, related cards, services list). DETAIL = the service page hero. */
 export const CARD_NO: Record<ServiceKey, number> = { A: 8, B: 9, C: 10, D: 11, E: 12, F: 13, G: 15 };
 export const DETAIL_NO: Record<ServiceKey, number> = { A: 16, B: 17, C: 18, D: 19, E: 20, F: 21, G: 15 };
 
@@ -42,97 +38,31 @@ const PICTURES: Record<number, { alt: string; focus?: string; pan?: [string, str
 };
 
 interface Props {
-  service: ServiceKey;
-  height?: number;
-  /** Image slot number shown on the placeholder label. */
-  n?: number;
+  /** Slot number of the picture. */
+  n: number;
+  height: number;
   class?: string;
 }
 
-const { service, height = 220, n, class: extra } = Astro.props;
-const labels: Record<ServiceKey, string> = {
-  A: "Illustrative concept: a newspaper front page and inside spread",
-  B: "Illustrative concept: a set of social media creative tiles",
-  C: "Illustrative concept: a flyer and business card",
-  D: "Illustrative concept: a web page and an email campaign",
-  E: "Illustrative concept: a brand identity kit",
-  F: "Illustrative concept: a memorial order of service booklet",
-  G: "Illustrative concept: a document carrying the client's own logo",
-};
-const tone: Record<ServiceKey, string> = { A: "navy", B: "blue", C: "off", D: "off", E: "off", F: "warm", G: "navy" };
-const pictures = import.meta.glob<ImageMetadata>(["../assets/work/[0-9]*.{jpg,jpeg,png,webp,avif}", "!../assets/work/{,0,00}14.*"], { eager: true, import: "default" });
-const src = n && Object.entries(pictures).find(([path]) => Number(path.split("/").pop()!.split(".")[0]) === n)?.[1];
-const lines = (n: number) => Array.from({ length: n });
+const { n, height, class: extra } = Astro.props;
+const pictures = import.meta.glob<ImageMetadata>("../assets/work/[0-9]*.{jpg,jpeg,png,webp,avif}", { eager: true, import: "default" });
+const src = Object.entries(pictures).find(([path]) => Number(path.split("/").pop()!.split(".")[0]) === n)?.[1];
+const about = PICTURES[n];
+if (!src || !about) throw new Error(`Picture ${n} needs a file in src/assets/work and a description in ServiceImage.astro.`);
+const width = Math.min(1200, src.width);
 ---
 
-{
-  src ? (
-    <Image src={src} width={Math.min(1200, src.width)} height={Math.round((Math.min(1200, src.width) * src.height) / src.width)} alt={PICTURES[n!]?.alt ?? labels[service].replace("Illustrative concept: ", "")} class:list={["pan w-full rounded-xl object-cover", extra]} style={`height:${height}px;object-position:${PICTURES[n!]?.focus ?? "50% 50%"}${PICTURES[n!]?.pan ? `;--pan-from:${PICTURES[n!]!.pan![0]};--pan-to:${PICTURES[n!]!.pan![1]}` : ""}`} loading="lazy" widths={[400, 800, 1200]} sizes="(min-width: 1024px) 600px, 100vw" />
-  ) : (
-    <div class:list={["art", `tone-${tone[service]}`, extra]} style={`height:${height}px;font-size:${Math.round(height / 16)}px`} role="img" aria-label={labels[service]}>
-      <div class="stage" aria-hidden="true">
-        {service === "A" && (
-          <>
-            <div class="paper" style="transform:rotate(-4deg) translate(-2.6em,0.4em)">
-              <div class="mast">Your <i>Masthead</i></div>
-              <div class="rule2" />
-              <div class="ln head" /><div class="ln head s" />
-              <div class="pgrid"><div class="photo" /><div class="txt">{lines(5).map(() => <div class="ln" />)}</div></div>
-              <div class="cols">{lines(3).map(() => <div class="col">{lines(3).map(() => <div class="ln" />)}</div>)}</div>
-            </div>
-            <div class="paper sm" style="transform:rotate(5deg) translate(4.6em,1.6em)">
-              <div class="ln head" /><div class="photo short" />{lines(4).map(() => <div class="ln" />)}
-            </div>
-          </>
-        )}
-        {service === "B" && (
-          <div class="social" style="transform:rotate(3deg)">
-            <div class="t navy"><b>New<br />Season</b></div><div class="t grad" /><div class="t coral"><b>−30%</b></div>
-            <div class="t off" /><div class="t blue"><b>Live<br />Now</b></div><div class="t deep" />
-          </div>
-        )}
-        {service === "C" && (
-          <>
-            <div class="flyer" style="transform:rotate(-4deg) translateX(-2.4em)"><div class="fl-top"><b>Open<br />House</b></div><div class="pad">{lines(3).map(() => <div class="ln" />)}</div></div>
-            <div class="bcard" style="transform:rotate(6deg) translate(4.4em,2.4em)"><span class="dot" /><b>Your Brand</b><div class="ln" /><div class="ln s" /></div>
-          </>
-        )}
-        {service === "D" && (
-          <>
-            <div class="web" style="transform:translateX(-1.8em)">
-              <div class="chrome"><i /><i /><i /></div>
-              <div class="wb-hero"><div class="ln w" /><div class="ln w s" /><span class="pill" /></div>
-              <div class="wb-grid"><i /><i /><i /></div>
-            </div>
-            <div class="email" style="transform:rotate(4deg) translate(5.4em,1.4em)"><div class="bar" /><div class="photo short" />{lines(3).map(() => <div class="ln" />)}</div>
-          </>
-        )}
-        {service === "E" && (
-          <div class="brand" style="transform:rotate(-2deg)">
-            <div class="bk-logo">Y</div>
-            <div class="sw"><i class="navy" /><i class="blue" /><i class="tint" /><i class="coral" /></div>
-            <div class="bk-type"><b>Aa</b><span>Primary typeface</span></div>
-          </div>
-        )}
-        {service === "F" && (
-          <>
-            <div class="memo" style="transform:rotate(-3deg) translateX(-3em)"><div class="m-ph" /><b>In Loving Memory</b><span>Order of Service</span><div class="ln" /><div class="ln s" /></div>
-            <div class="memo" style="transform:rotate(4deg) translate(3.4em,0.8em)">{lines(7).map(() => <div class="ln" />)}<div class="ln s" /></div>
-          </>
-        )}
-        {service === "G" && (
-          <div class="wl" style="transform:rotate(-3deg)">
-            <div class="wl-head"><span class="yl">Your logo</span><div class="ln" /></div>
-            <div class="photo short tint" />
-            {lines(3).map(() => <div class="ln" />)}
-            <span class="stamp">Delivered under your brand</span>
-          </div>
-        )}
-      </div>
-      <span class="concept" aria-hidden="true">{n && `#${String(n).padStart(2, "0")} · `}Illustrative concept</span>
-    </div>
-  )
-}
+<Image
+  src={src}
+  width={width}
+  height={Math.round((width * src.height) / src.width)}
+  alt={about.alt}
+  class:list={["pan w-full rounded-xl object-cover", extra]}
+  style={`height:${height}px;object-position:${about.focus ?? "50% 50%"}${about.pan ? `;--pan-from:${about.pan[0]};--pan-to:${about.pan[1]}` : ""}`}
+  loading="lazy"
+  widths={[400, 800, 1200]}
+  sizes="(min-width: 1024px) 600px, 100vw"
+/>
 
 <style is:global>
   /* The picture moves inside its box as the page scrolls, so the cropped part comes into view: near one end when the box is
@@ -147,101 +77,4 @@ const lines = (n: number) => Array.from({ length: n });
     from { object-position: var(--pan-from, 15% 15%); }
     to { object-position: var(--pan-to, 85% 85%); }
   }
-
-  .art {
-    position: relative;
-    overflow: hidden;
-    border-radius: var(--radius-xl);
-    contain: paint;
-    isolation: isolate;
-  }
-  .tone-navy { background: var(--color-navy); }
-  .tone-navy::before {
-    content: ""; position: absolute; inset: 0; z-index: -1;
-    background: radial-gradient(60% 70% at 75% 85%, rgb(52 120 200 / 0.5), transparent 70%), radial-gradient(40% 50% at 0% 0%, rgb(224 133 106 / 0.14), transparent 70%);
-  }
-  .tone-blue { background: var(--color-blue-50); }
-  .tone-off { background: var(--color-offwhite); border: 1px solid var(--color-rule); }
-  .tone-warm { background: linear-gradient(120deg, #fbede6, #fdf4e7); }
-  [data-theme="offwhite"] .tone-off { background: var(--color-white); }
-
-  .art .stage { position: absolute; inset: 0; display: grid; place-items: center; }
-  .art .stage > * { grid-area: 1 / 1; box-shadow: 0 1.4em 2.4em -1em rgb(20 36 58 / 0.45); }
-  .tone-navy .stage > * { box-shadow: 0 1.6em 3em -1em rgb(0 0 0 / 0.6); }
-
-  .art .ln { height: 0.28em; border-radius: 0.14em; background: #d3dbe5; flex: none; }
-  .art .ln.s { width: 60%; }
-  .art .ln.head { height: 0.6em; background: var(--color-navy); }
-  .art .ln.head.s { width: 70%; opacity: 0.7; }
-  .art .ln.w { height: 0.45em; background: #fff; width: 80%; }
-  .art .ln.w.s { width: 55%; opacity: 0.6; }
-  .art .photo { height: 6em; border-radius: 0.2em; background: linear-gradient(160deg, #9fbfe6, var(--color-blue) 60%, var(--color-navy)); flex: none; }
-  .art .photo.short { height: 3.6em; }
-  .art .photo.tint { background: linear-gradient(135deg, var(--color-blue-50), #cfdcec); }
-
-  .art .paper { width: 13em; background: #fff; border-radius: 0.3em; padding: 0.8em; display: flex; flex-direction: column; gap: 0.35em; }
-  .art .paper.sm { width: 8.5em; }
-  .art .mast { font: 400 1em/1 Georgia, "Times New Roman", serif; color: var(--color-navy); text-align: center; }
-  .art .rule2 { height: 0.3em; border-top: 0.12em solid var(--color-navy); border-bottom: 0.06em solid var(--color-navy); margin: 0.1em 0 0.25em; }
-  .art .pgrid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 0.5em; margin-top: 0.3em; }
-  .art .txt, .art .col { display: flex; flex-direction: column; gap: 0.35em; }
-  .art .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5em; margin-top: 0.4em; }
-
-  .art .social { display: grid; grid-template-columns: repeat(3, 3.6em); gap: 0.3em; padding: 0.4em; background: #fff; border-radius: 0.5em; }
-  .art .t { aspect-ratio: 1; border-radius: 0.3em; display: grid; place-items: center; text-align: center; color: #fff; font: 700 0.6em/1.1 var(--font-sans); }
-  .art .t.navy { background: var(--color-navy); }
-  .art .t.grad { background: linear-gradient(135deg, #9fbfe6, var(--color-blue)); }
-  .art .t.coral { background: var(--color-coral); color: var(--color-charcoal); }
-  .art .t.off { background: var(--color-offwhite); }
-  .art .t.blue { background: var(--color-blue); }
-  .art .t.deep { background: linear-gradient(135deg, var(--color-navy), var(--color-blue)); }
-
-  .art .flyer { width: 8em; background: #fff; border-radius: 0.3em; overflow: hidden; }
-  .art .fl-top { height: 7em; padding: 0.7em; background: linear-gradient(160deg, var(--color-blue), var(--color-navy)); color: #fff; font: 700 1em/1.05 var(--font-sans); }
-  .art .pad { padding: 0.6em; display: flex; flex-direction: column; gap: 0.35em; }
-  .art .bcard { width: 8.5em; background: #fff; border-radius: 0.4em; padding: 0.75em; display: flex; flex-direction: column; gap: 0.4em; }
-  .art .bcard b { color: var(--color-navy); font: 700 0.7em/1 var(--font-sans); }
-  .art .dot { width: 1em; height: 1em; border-radius: 0.3em; background-image: linear-gradient(135deg, var(--color-plum), var(--color-coral) 60%, var(--color-gold)); }
-
-  .art .web { width: 12em; background: #fff; border-radius: 0.4em; overflow: hidden; }
-  .art .chrome { display: flex; gap: 0.2em; padding: 0.4em; background: var(--color-offwhite); }
-  .art .chrome i { width: 0.35em; height: 0.35em; border-radius: 50%; background: #c3ccd7; }
-  .art .wb-hero { padding: 0.7em; display: flex; flex-direction: column; gap: 0.35em; background: linear-gradient(135deg, var(--color-navy), #24456f); }
-  .art .pill { width: 3em; height: 0.8em; border-radius: 1em; background: var(--color-blue); margin-top: 0.2em; }
-  .art .wb-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.3em; padding: 0.5em; }
-  .art .wb-grid i { height: 2.2em; border-radius: 0.2em; background: var(--color-blue-50); }
-  .art .email { width: 6.5em; background: #fff; border-radius: 0.3em; padding: 0.5em; display: flex; flex-direction: column; gap: 0.35em; }
-  .art .bar { height: 0.5em; border-radius: 0.1em; background-image: linear-gradient(90deg, var(--color-plum), var(--color-coral)); }
-
-  .art .brand { display: grid; grid-template-columns: 3.4em 1fr; gap: 0.6em; padding: 0.8em; background: #fff; border-radius: 0.5em; width: 13em; }
-  .art .bk-logo { grid-row: span 2; display: grid; place-items: center; width: 3.4em; height: 3.4em; border-radius: 0.6em; background: var(--color-navy); color: #fff; font: 800 1.5em/1 var(--font-sans); width: auto; height: auto; aspect-ratio: 1; }
-  .art .sw { display: flex; gap: 0.3em; }
-  .art .sw i { flex: 1; height: 1.5em; border-radius: 0.25em; }
-  .art .sw .navy { background: var(--color-navy); }
-  .art .sw .blue { background: var(--color-blue); }
-  .art .sw .tint { background: #cfdcec; }
-  .art .sw .coral { background: var(--color-coral); }
-  .art .bk-type b { font: 700 1.3em/1 var(--font-sans); color: var(--color-navy); }
-  .art .bk-type span { display: block; font-size: 0.5em; color: var(--color-muted); }
-
-  .art .memo { width: 8em; padding: 0.8em; display: flex; flex-direction: column; gap: 0.35em; align-items: center; text-align: center; background: #fffdf8; border: 1px solid #ece4d6; border-radius: 0.3em; }
-  .art .memo .ln { align-self: stretch; }
-  .art .m-ph { width: 3.4em; height: 4em; border-radius: 2em 2em 0.3em 0.3em; background: linear-gradient(160deg, #cbd5e1, #8a9ab0); }
-  .art .memo b { font: italic 400 0.7em/1.2 Georgia, serif; color: var(--color-navy); }
-  .art .memo span { font-size: 0.45em; color: var(--color-muted); }
-
-  .art .wl { width: 13em; background: #fff; border-radius: 0.4em; padding: 0.9em; display: flex; flex-direction: column; gap: 0.45em; }
-  .art .wl-head { display: flex; align-items: center; justify-content: space-between; gap: 1em; }
-  .art .wl-head .ln { width: 3em; }
-  .art .yl { font: 800 0.45em/1 var(--font-sans); letter-spacing: 0.1em; text-transform: uppercase; padding: 0.6em 0.9em; border: 1.5px dashed var(--color-blue); border-radius: 0.5em; color: var(--color-blue); }
-  .art .stamp { align-self: flex-start; margin-top: 0.2em; font: 700 0.45em/1 var(--font-sans); padding: 0.6em 1em; border-radius: 1em; background: #fbede6; color: #9a4a33; }
-
-  .art .concept {
-    z-index: 5;
-    position: absolute; left: 0.9rem; bottom: 0.75rem;
-    font: 600 0.6875rem/1 var(--font-sans); letter-spacing: 0.04em;
-    padding: 0.35rem 0.6rem; border-radius: 999px;
-    background: rgb(255 255 255 / 0.92); color: var(--color-muted);
-  }
-
 </style>

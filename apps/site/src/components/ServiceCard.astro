@@ -17,7 +17,7 @@ const s = byKey(service);
 ---
 
 <Card lift pad="media" class:list={["flex flex-col", extra]}>
-  <ServiceImage service={service} n={CARD_NO[service]} height={240} />
+  <ServiceImage n={CARD_NO[service]} height={240} />
   <div class="flex flex-1 flex-col px-3 pt-5">
     {wide && <Chip variant="tag" class="mb-3 self-start">Our specialty</Chip>}
     <Heading as="h3" text={s.name} />

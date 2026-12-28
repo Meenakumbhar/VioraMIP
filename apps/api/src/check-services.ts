@@ -9,6 +9,8 @@ function env(name: string) {
 }
 const get = (url: string, token: string) => fetch(url, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15_000) });
 
+const DASHBOARD = "https://dashboard.vioramemoriesinprints.com";
+
 const checks: Record<string, () => Promise<string>> = {
   async Database() {
     const url = env("DATABASE_URL");
@@ -42,7 +44,9 @@ const checks: Record<string, () => Promise<string>> = {
     const res = await r2.fetch(`https://${env("R2_ACCOUNT_ID")}.r2.cloudflarestorage.com/${env("R2_BUCKET")}?list-type=2&max-keys=1`, { signal: AbortSignal.timeout(15_000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const empty = !(await res.text()).includes("<Contents>");
-    return `bucket opens, ${empty ? "empty" : "already holds files"}${process.env.R2_PUBLIC_URL ? ", R2_PUBLIC_URL is set (the bucket must stay private)" : ""}`;
+    const asked = await fetch(`https://${env("R2_ACCOUNT_ID")}.r2.cloudflarestorage.com/${env("R2_BUCKET")}/check`, { method: "OPTIONS", headers: { Origin: DASHBOARD, "Access-Control-Request-Method": "PUT" } });
+    if (!asked.ok) throw Object.assign(new Error(), { code: `the bucket's CORS policy doesn't let ${DASHBOARD} upload (PUT)` });
+    return `bucket opens and takes uploads from the dashboard, ${empty ? "empty" : "already holds files"}${process.env.R2_PUBLIC_URL ? ", R2_PUBLIC_URL is set (the bucket must stay private)" : ""}`;
   },
 };
 

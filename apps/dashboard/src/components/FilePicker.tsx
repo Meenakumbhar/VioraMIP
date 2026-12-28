@@ -1,8 +1,8 @@
 import { useMe } from "../api.ts";
 import { fmtLimit, fmtSize } from "../lib/format.ts";
 
-/** Shown in place of every upload box until file storage is connected (09, step B4). */
-export const NoUploads = () => <p className="rounded-md bg-offwhite p-4 text-small text-muted">Files can't be uploaded here yet. Share a link to a folder instead, such as Dropbox, Google Drive or WeTransfer.</p>;
+/** Shown in place of every upload box when no file storage is connected. */
+export const NoUploads = () => <p className="rounded-md bg-offwhite p-4 text-small text-muted">Files can't be uploaded right now. Share a link to a folder instead, such as Dropbox, Google Drive or WeTransfer.</p>;
 
 /** Choose files or drop them on the box: the browser's own file input covers it, so both work. */
 export function FilePicker({ files, onChange }: { files: File[]; onChange: (files: File[]) => void }) {

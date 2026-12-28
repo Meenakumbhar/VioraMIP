@@ -54,10 +54,8 @@ test("pictures: scroll inside their box to show the cropped part, and stay still
         }
       };
       const y = () => picture.evaluate((e) => parseFloat(getComputedStyle(e).objectPosition.split(" ")[1]!));
-      await at("enter");
-      await expect.poll(y, `${path} picture ${i} starts near the top`).toBeLessThan(25);
-      await at("leave");
-      await expect.poll(y, `${path} picture ${i} ends lower down`).toBeGreaterThan(48);
+      await expect.poll(async () => (await at("enter"), y()), `${path} picture ${i} starts near the top`).toBeLessThan(25);
+      await expect.poll(async () => (await at("leave"), y()), `${path} picture ${i} ends lower down`).toBeGreaterThan(48);
     }
   }
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -138,7 +136,7 @@ test("sign in with Google: only where the API answers, refused, then let in, the
   let signedOut = false;
   await page.route("**/api/auth/ok", (r) => r.fulfill({ json: { ok: true } }));
   await page.route("**/api/auth/sign-out", (r) => ((signedOut = true), r.fulfill({ json: { success: true } })));
-  // A new studio: one owner, no jobs, and file storage not connected yet
+  // A new studio: one owner, no jobs, and file storage not connected
   const person = (id: string, name: string, role: string, more = {}) => ({ id, name, email: `${id}@owner.test`, role, active: true, load: { overdue: 0, soon: 0, later: 0, held: 0 }, designing: 0, proofreading: 0, ...more });
   const team = [person("real1", "Rowan Test", "owner")];
   let signedIn = false;
@@ -168,7 +166,7 @@ test("sign in with Google: only where the API answers, refused, then let in, the
   await expect(page.getByRole("button", { name: /reset demo/i })).toHaveCount(0);
   await scan(page, "a new studio with no jobs");
   await page.goto(DASH + "/jobs/new");
-  await expect(page.getByText("Files can't be uploaded here yet")).toBeVisible();
+  await expect(page.getByText("Files can't be uploaded right now")).toBeVisible();
 
   // An invite goes to the API, and the person is kept when their email fails
   await page.goto(DASH + "/team");
@@ -187,6 +185,49 @@ test("sign in with Google: only where the API answers, refused, then let in, the
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.waitForURL(/\/login/);
   expect(signedOut).toBe(true);
+});
+
+test("real files: a proof goes to storage in parts, and shows without page pictures", async ({ page }) => {
+  const at = new Date().toISOString();
+  const des = { id: "d1", name: "Dana Reed", role: "designer" };
+  const job = { id: "j1", number: "JOB-0001", title: "Spring catalog", status: "in_design", version: 2, organisation: { id: "o1", name: "Reed Press" }, service: { category: "publication_design", name: "Publication design" }, brief: { description: "A 24 page catalog." }, priority: "standard", dueAt: new Date(Date.now() + 5 * 86_400_000).toISOString(), timeZone: "America/New_York", revisions: { used: 0 }, assignee: des, createdAt: at, updatedAt: at, nextAction: { actor: "staff", label: "Upload the first proof" } };
+  const file = { id: "fil_1", name: "catalog.pdf", sizeBytes: 25, mimeType: "application/pdf", kind: "proof", uploadedBy: des, uploadedAt: at };
+  const proofs: object[] = [];
+  const parts: Record<string, string> = {};
+  let tries = 0;
+  let finished: unknown;
+  await page.route("https://bucket.r2.cloudflarestorage.com/**", (r) => {
+    const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "PUT" };
+    if (r.request().method() === "PUT" && ++tries === 1) return r.fulfill({ status: 500, headers: cors }); // the line drops once
+    if (r.request().method() === "PUT") parts[new URL(r.request().url()).pathname] = r.request().postData()!;
+    return r.fulfill({ status: 200, headers: cors });
+  });
+  await page.route("**/api/v1/**", (r) => {
+    const path = new URL(r.request().url()).pathname.slice("/api/v1".length);
+    const json = (v: unknown) => r.fulfill({ json: v });
+    if (path === "/auth/session") return json({ user: { ...des, email: "d1@example.test", timeZone: "America/New_York", notificationPrefs: { email: true }, maxUploadMb: 2048, uploads: true } });
+    if (path === "/uploads") return json({ uploadId: "upl_1", multipart: "m1", partSize: 10, urls: [1, 2, 3].map((n) => `https://bucket.r2.cloudflarestorage.com/${n}`) });
+    if (path === "/uploads/upl_1/stored") return (finished = r.request().postDataJSON()), r.fulfill({ status: 204 });
+    if (path === "/jobs/j1/proofs" && r.request().method() === "POST") {
+      proofs.push({ id: "p1", jobId: "j1", version: 1, attempt: 1, check: { status: "waiting" }, pageCount: 1, createdAt: at, file, pages: [] });
+      Object.assign(job, { status: "internal_check", nextAction: { actor: "staff", label: "Choose a proofreader for proof v1" } });
+      return json(proofs[0]);
+    }
+    if (path === "/jobs/j1") return json(job);
+    if (path === "/jobs/j1/proofs") return json({ items: proofs });
+    return json({ items: [], nextCursor: null, unreadCount: 0 });
+  });
+  await page.goto(DASH + "/jobs/j1?tab=brief");
+  await page.locator("input[type=file]").first().setInputFiles({ name: "catalog.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7 0123456789 catalo") });
+  await expect(page.getByRole("progressbar", { name: "Uploading catalog.pdf" })).toBeVisible();
+  await scan(page, "a file on its way");
+  await expect.poll(() => proofs.length, { timeout: 10_000 }).toBe(1);
+  expect(parts["/1"]! + parts["/2"]! + parts["/3"]!).toBe("%PDF-1.7 0123456789 catalo");
+  expect(finished).toEqual({ multipart: "m1" });
+  await expect(page.getByRole("progressbar", { name: /^Uploading/ })).toHaveCount(0);
+  await page.goto(DASH + "/jobs/j1?tab=proof");
+  await expect(page.getByRole("button", { name: "Download proof" })).toBeVisible();
+  await scan(page, "a proof without page pictures");
 });
 
 // Small groups: each test has 30 seconds, and a scan of a busy page takes a few.

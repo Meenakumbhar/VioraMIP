@@ -413,7 +413,11 @@ function StaffActions({ j, manage }: { j: Job; manage: boolean }) {
             {uploads ? (
             <>
             <TextField label="Note to client" value={proofNote} onChange={(e) => setProofNote(e.target.value)} placeholder="What changed in this version" />
-            <input ref={proofInput} type="file" accept=".pdf,image/*" className="sr-only" onChange={(e) => e.target.files?.[0] && proof.mutate({ file: e.target.files[0], ...(proofNote ? { note: proofNote } : {}) }, { onSuccess: () => setProofNote("") })} />
+            <input ref={proofInput} type="file" accept=".pdf,.png,.jpg,.jpeg" hidden onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = ""; // so the same file can be chosen again if it fails
+              if (file) proof.mutate({ file, ...(proofNote ? { note: proofNote } : {}) }, { onSuccess: () => setProofNote("") });
+            }} />
             <Button size="sm" onClick={() => proofInput.current?.click()} loading={proof.isPending}>
               Choose file &amp; send for checking
             </Button>
@@ -428,7 +432,11 @@ function StaffActions({ j, manage }: { j: Job; manage: boolean }) {
             <p className="text-small font-semibold text-navy">Final files</p>
             {!uploads ? <NoUploads /> : <label className="inline-flex h-9 cursor-pointer items-center justify-center rounded-md border-[1.5px] border-input-border bg-white px-4 text-small font-semibold text-navy hover:border-navy">
               {deliver.isPending ? "Uploading…" : "Upload final files"}
-              <input type="file" multiple className="sr-only" onChange={(e) => e.target.files?.length && deliver.mutate(Array.from(e.target.files))} />
+              <input type="file" multiple className="sr-only" onChange={(e) => {
+                const files = Array.from(e.target.files ?? []);
+                e.target.value = "";
+                if (files.length) deliver.mutate(files);
+              }} />
             </label>}
             {manage && j.status === "approved" && (
               <Button size="sm" variant="secondary" onClick={() => status("printing")} loading={patch.isPending}>

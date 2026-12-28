@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { can, type Job, type Proof, type ProofCheckRequest, type ProofComment } from "@viora/contracts";
 import { useState, type FormEvent, type MouseEvent } from "react";
 import { useAddComment, useCheckProof, useComments, useDecision, useMe, useResolveComment } from "../api.ts";
+import { downloadFile } from "../lib/http.ts";
 import { fmtRelative } from "../lib/format.ts";
 import { Button } from "./ui/Button.tsx";
 import { Dialog } from "./ui/Dialog.tsx";
@@ -55,7 +56,7 @@ export function ProofViewer({ j, proofs, proof: p }: { j: Job; proofs: Proof[]; 
   const checking = p.check?.status === "waiting"; // comments now are for the designer, not the client
   // Comments close with the client's decision, or when the check returns the proof.
   const canComment = checking ? can(me.role, "proofs.check") || can(me.role, "proofs.comment") : !p.decision && p.check?.status !== "returned" && can(me.role, "proofs.comment");
-  const current = p.pages[page - 1]!;
+  const current = p.pages[page - 1]; // none until page pictures are made (09, step B5)
   const onPage = list.filter((c) => c.page === page && c.x !== undefined);
 
   function goTo(n: number) {
@@ -152,6 +153,16 @@ export function ProofViewer({ j, proofs, proof: p }: { j: Job; proofs: Proof[]; 
                 </figure>
               ))}
             </div>
+          ) : !current ? (
+            <div className="mx-auto grid max-w-lg justify-items-center gap-4 rounded-md bg-white p-8 text-center text-small shadow-1">
+              <p className="font-semibold break-all text-navy">{p.file?.name}</p>
+              {me.role === "client" ? <p>This proof can't be shown here yet. Viora will send you the file. Once you've looked at it, comment, approve or ask for changes on this page.</p> : <p>Pages can't be shown here yet. Download the file to look at it, and send it to the client yourself once it has passed the check.</p>}
+              {me.role !== "client" && p.file && (
+                <Button size="sm" variant="secondary" onClick={() => downloadFile(p.file!.id)}>
+                  Download proof
+                </Button>
+              )}
+            </div>
           ) : (
             <div className={`relative mx-auto shadow-1 ${canComment ? "cursor-crosshair" : ""}`} style={{ width: `min(${zoom * 100}%, ${zoom * 44}rem)` }} onClick={place}>
               <img src={current.previewUrl} alt={`Proof v${p.version}, page ${page}`} width={current.width} height={current.height} className="block h-auto w-full bg-white select-none" draggable={false} />
@@ -221,7 +232,7 @@ export function ProofViewer({ j, proofs, proof: p }: { j: Job; proofs: Proof[]; 
             </label>
             {/* Keyed by the pin, so clicking a new spot moves focus back to the box. */}
             <textarea key={pin ? `${pin.x},${pin.y}` : "page"} autoFocus id="comment-box" value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={2000} className="w-full rounded-md border border-input-border bg-white px-3 py-2 text-small" placeholder="What should change?" />
-            {!pin && <p className="text-xs text-charcoal">Click the page to pin it to a spot.</p>}
+            {!pin && current && <p className="text-xs text-charcoal">Click the page to pin it to a spot.</p>}
             {checking && <p className="text-xs text-charcoal">Only the studio sees this.</p>}
             <FormError error={add.error} />
             <div className="flex justify-end gap-4">
@@ -272,7 +283,7 @@ export function ProofViewer({ j, proofs, proof: p }: { j: Job; proofs: Proof[]; 
               {canComment && c.from === p && active === c.id && <ReplyForm proofId={p.id} parentId={c.id} to={c.author.name} />}
             </li>
           ))}
-          {!list.length && !comments.isPending && <li className="px-5 py-8 text-center text-small text-muted">{canComment ? "No comments yet. Click the page to leave one." : "No comments on this version."}</li>}
+          {!list.length && !comments.isPending && <li className="px-5 py-8 text-center text-small text-muted">{canComment ? (current ? "No comments yet. Click the page to leave one." : "No comments yet.") : "No comments on this version."}</li>}
         </ol>
         <div className="grid gap-3 border-t border-rule px-5 py-4 text-small">
           {studioCheck()}

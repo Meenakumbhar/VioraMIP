@@ -3,6 +3,7 @@ import pg from "pg";
 import { createAuth } from "./auth.ts";
 import { upstash } from "./limit.ts";
 import { resend } from "./mail.ts";
+import { r2 } from "./storage.ts";
 
 function env(name: string) {
   const v = process.env[name];
@@ -26,4 +27,6 @@ export const appURL = new URL(env("APP_URL")).origin;
 export const send = resend(env("RESEND_API_KEY"), env("RESEND_FROM_EMAIL"));
 export const limit = upstash(env("UPSTASH_REDIS_REST_URL"), env("UPSTASH_REDIS_REST_TOKEN"));
 export const studioEmail = env("STUDIO_ENQUIRIES_EMAIL");
+export const storage = process.env.R2_BUCKET ? r2(env("R2_ACCOUNT_ID"), env("R2_BUCKET"), env("R2_ACCESS_KEY_ID"), env("R2_SECRET_ACCESS_KEY")) : undefined;
+if (!storage) console.warn("R2_BUCKET is empty, so files can't be uploaded.");
 if (!process.env.OWNER_EMAILS) console.warn("OWNER_EMAILS is empty, so nobody new can sign in.");

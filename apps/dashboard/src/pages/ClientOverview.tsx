@@ -74,7 +74,7 @@ function NeedsYouRow({ item, tz }: { item: Data["needsYou"][number]; tz: string 
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4">
       <span className="grid size-[5.5rem] shrink-0 justify-items-center overflow-hidden rounded-md border border-rule bg-[#eef1f4] pt-2.5" aria-hidden="true">
-        <img src={item.thumbUrl} alt="" className="w-[4.25rem] shadow-1" />
+        {item.thumbUrl && <img src={item.thumbUrl} alt="" className="w-[4.25rem] shadow-1" />}
       </span>
       <div className="min-w-48 flex-1">
         <p className="font-semibold text-navy">{job.title}</p>

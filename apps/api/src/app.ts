@@ -6,6 +6,7 @@ import type { Auth } from "./auth.ts";
 import { enquiries } from "./enquiries.ts";
 import type { Limit } from "./limit.ts";
 import type { Send } from "./mail.ts";
+import type { Storage } from "./storage.ts";
 import { studio } from "./studio.ts";
 
 interface Parts {
@@ -16,11 +17,11 @@ interface Parts {
   appURL: string;
   /** Where the public site's inquiries go. */
   studioEmail: string;
-  /** Whether file storage is connected (09, step B4). */
-  uploads: boolean;
+  /** Without it, everything works except files. */
+  storage: Storage | undefined;
 }
 
-export function createApp({ auth, pool, send, limit, appURL, studioEmail, uploads }: Parts) {
+export function createApp({ auth, pool, send, limit, appURL, studioEmail, storage }: Parts) {
   const app = new Hono();
   app.use(secureHeaders());
   app.use(async (c, next) => {
@@ -36,6 +37,6 @@ export function createApp({ auth, pool, send, limit, appURL, studioEmail, upload
   app.on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(c.req.raw));
 
   app.use("/api/v1/*", csrf({ origin: appURL }));
-  app.route("/api/v1", studio({ pool, auth, send, appURL, uploads }));
+  app.route("/api/v1", studio({ pool, auth, send, appURL, storage }));
   return app;
 }

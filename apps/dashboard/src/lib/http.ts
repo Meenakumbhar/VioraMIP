@@ -1,3 +1,6 @@
+import type { FileKind, OpenUpload } from "@viora/contracts";
+import { useSyncExternalStore } from "react";
+
 /**
  * The one place the dashboard talks to the API (blueprint 05 §3).
  * Someone who signed in uses the real API at same-origin /api/v1. A demo persona from the login page uses made-up data in
@@ -44,22 +47,66 @@ export async function http<T>(method: "GET" | "POST" | "PATCH", path: string, bo
   return data as T;
 }
 
-/** Two-step upload contract (blueprint 07 §4.4): request a URL, PUT the bytes, mark complete. */
-export async function uploadFile(file: File, purpose: "brief_asset" | "proof" | "deliverable" | "attachment", jobId?: string) {
-  const up = await http<{ uploadId: string; uploadUrl: string; headers: Record<string, string> }>("POST", "/uploads", { fileName: file.name, mimeType: file.type, sizeBytes: file.size, purpose, jobId });
-  if (!inDemo()) await fetch(up.uploadUrl, { method: "PUT", headers: up.headers, body: file });
-  return up.uploadId;
+let sending: { name: string; percent: number } | null = null;
+const watchers = new Set<() => void>();
+const report = (s: typeof sending) => {
+  sending = s;
+  for (const w of watchers) w();
+};
+const stay = (e: Event) => e.preventDefault(); // the browser asks before closing the page
+/** The file being uploaded right now, for any screen that wants to show it. */
+export const useSending = () =>
+  useSyncExternalStore(
+    (w) => {
+      watchers.add(w);
+      return () => watchers.delete(w);
+    },
+    () => sending,
+  );
+
+async function sendPart(url: string, part: Blob) {
+  for (let tries = 1; ; tries++) {
+    const res = await fetch(url, { method: "PUT", body: part }).catch(() => null);
+    if (res?.ok) return;
+    if (tries === 4) throw new ApiError(0, "upload_failed", "The upload was interrupted. Check your connection, then try again.");
+    await new Promise((r) => setTimeout(r, 1000 * 2 ** tries));
+  }
+}
+
+/** Sends a file straight to storage, in parts, so a dropped connection repeats only one part. Returns the id to use it by. */
+export async function uploadFile(file: File, purpose: FileKind, jobId?: string) {
+  const up = await http<OpenUpload>("POST", "/uploads", { fileName: file.name, mimeType: file.type, sizeBytes: file.size, purpose, jobId });
+  if (inDemo()) return up.uploadId;
+  report({ name: file.name, percent: 0 });
+  addEventListener("beforeunload", stay);
+  try {
+    let next = 0;
+    let done = 0;
+    const lane = async () => {
+      while (next < up.urls.length) {
+        const i = next++;
+        await sendPart(up.urls[i]!, file.slice(i * up.partSize, (i + 1) * up.partSize));
+        report({ name: file.name, percent: Math.round((++done / up.urls.length) * 100) });
+      }
+    };
+    await Promise.all([lane(), lane(), lane()]);
+    await http("POST", `/uploads/${up.uploadId}/stored`, { multipart: up.multipart });
+    return up.uploadId;
+  } finally {
+    removeEventListener("beforeunload", stay);
+    report(null);
+  }
 }
 
 /** Download a file. Demo: produces a small placeholder file with the right name. */
 export async function downloadFile(fileId: string) {
-  if (!inDemo()) {
-    location.assign(`${BASE}/files/${fileId}/download`);
-    return;
+  try {
+    const { name, url } = await http<{ name: string; url?: string }>("GET", `/files/${fileId}/download`);
+    if (url) return location.assign(url); // storage sends it as a download, so this page stays open
+    const demo = URL.createObjectURL(new Blob([`Viora demo placeholder for "${name}".\n`], { type: "text/plain" }));
+    Object.assign(document.createElement("a"), { href: demo, download: `${name}.demo.txt` }).click();
+    URL.revokeObjectURL(demo);
+  } catch (e) {
+    alert(e instanceof ApiError ? e.message : "The download didn't start. Try again.");
   }
-  const { name } = await http<{ name: string }>("GET", `/files/${fileId}/download`);
-  const url = URL.createObjectURL(new Blob([`Viora demo placeholder for "${name}". Real files arrive with the backend.\n`], { type: "text/plain" }));
-  const a = Object.assign(document.createElement("a"), { href: url, download: `${name}.demo.txt` });
-  a.click();
-  URL.revokeObjectURL(url);
 }

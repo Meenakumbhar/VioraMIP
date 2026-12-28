@@ -4,7 +4,7 @@ import { can } from "@viora/contracts";
 import logo from "@viora/tokens/logo.webp";
 import { useEffect, useState, type FormEvent } from "react";
 import { logout, resetDemo, useClient, useJob, useJobs, useMe, useNotifications } from "../api.ts";
-import { inDemo } from "../lib/http.ts";
+import { inDemo, useSending } from "../lib/http.ts";
 import { OPEN_STATUSES } from "../lib/stages.ts";
 import { Icon, type IconName } from "./ui/Icon.tsx";
 import { Avatar } from "./ui/Panel.tsx";
@@ -190,7 +190,24 @@ export function Shell() {
         <main id="content" className={jobId ? "flex min-w-0 flex-1 flex-col" : "mx-auto w-full max-w-[90rem] flex-1 p-4 lg:p-7"}>
           <Outlet />
         </main>
+        <Sending />
       </div>
+    </div>
+  );
+}
+
+/** Large files take a while, so say how far along they are. */
+function Sending() {
+  const s = useSending();
+  if (!s) return null;
+  return (
+    <div className="fixed right-4 bottom-4 z-30 grid w-80 max-w-[calc(100vw-2rem)] gap-2 rounded-md border border-rule bg-white p-4 text-small shadow-1">
+      <p className="flex justify-between gap-3">
+        <span className="truncate font-semibold text-navy">Uploading {s.name}</span>
+        <span className="tabular-nums">{s.percent}%</span>
+      </p>
+      <progress className="h-2 w-full accent-blue" max={100} value={s.percent} aria-label={`Uploading ${s.name}`} />
+      <p className="text-xs text-muted">Keep this page open until it finishes.</p>
     </div>
   );
 }

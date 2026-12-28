@@ -52,6 +52,8 @@ insert into studio default values on conflict do nothing;
 create table if not exists jobs (id text primary key, seq bigint generated always as identity, number text not null unique, "clientId" text not null references clients (id), data jsonb not null);
 ${["files", "proofs", "comments", "messages", "activity", "stages", "due_changes"].map(ofJob).join("\n")}
 ${["notifications", "uploads"].map(ofUser).join("\n")}
+-- Files to delete from storage. A row goes away only once the file is really gone
+create table if not exists removals (key text primary key);
 create index if not exists notifications_user on notifications ("userId", seq desc);
 ${["activity", "stages", "due_changes"].map(history).join("\n")}`;
 

@@ -40,6 +40,9 @@ export interface DbUpload {
   /** Only this person can use the upload. */
   byId: string;
   jobId?: string;
+  at: string;
+  /** Set until the whole file has reached storage. The demo sends nothing, so it never sets this. */
+  waiting?: true;
 }
 
 /** Every stage change, with who and when. Append-only: reports are calculated from it and it can't be rebuilt later. */

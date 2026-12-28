@@ -459,7 +459,15 @@ export type TeamPatch = z.infer<typeof TeamPatch>;
 export const ApiError = z.object({ error: z.object({ code: z.string(), message: z.string(), fields: z.record(z.string(), z.string()).optional() }) });
 export type ApiError = z.infer<typeof ApiError>;
 
-/** POST /uploads */
-export const NewUpload = z.object({ fileName: z.string().trim().min(1).max(255), mimeType: z.string().max(200).default(""), sizeBytes: z.number().int().nonnegative(), purpose: FileKind, jobId: z.string().optional() });
+/** POST /uploads. The browser then sends the file straight to storage in parts, says so with POST /uploads/:id/stored, and uses the id in the request the file is for. */
+export const NewUpload = z.object({ fileName: z.string().trim().min(1).max(255), mimeType: z.string().max(200).default(""), sizeBytes: z.number().int().positive("This file is empty"), purpose: FileKind, jobId: z.string().optional() });
+export interface OpenUpload {
+  uploadId: string;
+  /** Storage's own name for the upload. Sent back when every part has arrived. */
+  multipart: string;
+  partSize: number;
+  /** Where to send each part, in order. */
+  urls: string[];
+}
 
 export const Page = <T extends z.ZodType>(item: T) => z.object({ items: z.array(item), nextCursor: z.string().nullable() });

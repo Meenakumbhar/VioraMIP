@@ -23,7 +23,7 @@ export class HttpError extends Error {
 
 /** What differs between the demo and the real thing. */
 const config = {
-  /** False until file storage is connected (09, step B4). */
+  /** False when no file storage is connected. */
   uploads: true,
   /** Draws a page of a proof. Without it, proofs have no page pictures. */
   preview: undefined as ((title: string, version: number, page: number, w: number, h: number, booklet: boolean) => string) | undefined,
@@ -567,19 +567,24 @@ on("POST", "/uploads", ({ db, body }) => {
   const max = db.settings.maxUploadMb;
   if (!(Number(body.sizeBytes) <= max * 1024 ** 2)) throw new HttpError(413, "too_large", `Files can be up to ${fmtLimit(max)} each.`);
   const { mimeType, ...data } = parse(NewUpload, body);
+  if (data.purpose === "proof" || data.purpose === "deliverable") need(u, "jobs.work");
   if (data.jobId) getJob(db, u, data.jobId);
-  const up = { id: id("upl"), byId: u.id, mimeType: mimeType || "application/octet-stream", ...data };
+  // Uploads nobody used within two days are dropped, and their files with them
+  db.uploads = db.uploads.filter((x) => Date.now() - Date.parse(x.at) < 2 * 86_400_000);
+  const up = { id: id("upl"), byId: u.id, at: now(), mimeType: mimeType || "application/octet-stream", ...data };
   db.uploads.push(up);
-  return { uploadId: up.id, uploadUrl: `mock://storage/${up.id}`, method: "PUT", headers: {}, expiresAt: new Date(Date.now() + 3_600_000).toISOString() };
+  return { uploadId: up.id };
 });
 /** Someone's own upload, made for this purpose, and for this job if it named one. */
 function getUpload(db: Db, u: DbUser, uploadId: unknown, purpose?: FileKind, jobId?: string) {
   const up = db.uploads.find((x) => x.id === uploadId && x.byId === u.id && (!purpose || x.purpose === purpose) && (!jobId || !x.jobId || x.jobId === jobId));
   if (!up) throw new HttpError(404, "not_found", "Upload not found.");
+  if (up.waiting) throw new HttpError(409, "not_stored", "The file hasn't finished uploading.");
   return up;
 }
 function completeUpload(db: Db, u: DbUser, up: Db["uploads"][number], jobId = up.jobId) {
-  const f = { id: id("fil"), name: up.fileName, sizeBytes: up.sizeBytes, mimeType: up.mimeType, kind: up.purpose, uploadedBy: summary(u), uploadedAt: now(), ...(jobId ? { jobId } : {}) };
+  // The part of the id they share names the file in storage
+  const f = { id: up.id.replace("upl", "fil"), name: up.fileName, sizeBytes: up.sizeBytes, mimeType: up.mimeType, kind: up.purpose, uploadedBy: summary(u), uploadedAt: now(), ...(jobId ? { jobId } : {}) };
   db.files.push(f);
   db.uploads = db.uploads.filter((x) => x.id !== up.id);
   return f;
@@ -643,7 +648,7 @@ on("POST", "/jobs/:id/proofs", ({ db, params, body }) => {
   const earlier = db.proofs.filter((p) => p.jobId === j.id);
   const version = earlier.filter(released).length + 1; // returned proofs don't use up a number the client would miss
   const attempt = earlier.filter((p) => p.version === version).length + 1;
-  const pageCount = j.service.category === "publication_design" ? 4 : 2;
+  const pageCount = !config.preview ? 1 : j.service.category === "publication_design" ? 4 : 2; // ponytail: the real number comes with page pictures (09, step B5)
   const p: DbProof = { id: id("prf"), jobId: j.id, version, attempt, check: { status: "waiting" }, fileId: f.id, pageCount, createdAt: now(), ...(note ? { note } : {}) };
   db.proofs.push(p);
   setStatus(db, u, j, "internal_check");

@@ -6,6 +6,7 @@ import { createApp } from "./app.ts";
 import { createAuth } from "./auth.ts";
 import type { Mail } from "./mail.ts";
 import { migrate } from "./schema.ts";
+import type { Storage } from "./storage.ts";
 
 /** Real Postgres, in memory: the same SQL runs here and in Neon, and no test can reach Neon. */
 const lite = new PGlite();
@@ -22,6 +23,18 @@ let google: { email: string; verified: boolean };
 let sent: Mail[];
 let mailWorks: boolean;
 let used: Record<string, number>;
+/** Pretend storage. Tests put the bytes in, as a browser would. */
+const bucket = new Map<string, string>();
+let storageWorks: boolean;
+const storage: Storage = {
+  begin: async (key, parts) => ({ multipart: `m:${key}`, urls: Array.from({ length: parts }, (_, i) => `${key}#${i + 1}`) }),
+  finish: async (key) => (bucket.has(key) ? { size: bucket.get(key)!.length, start: bucket.get(key)!.slice(0, 8) } : null),
+  link: async (key, name) => `https://storage.example.test/${key}?${name}`,
+  remove: async (key) => {
+    if (!storageWorks) throw new Error("down");
+    bucket.delete(key);
+  },
+};
 const auth = createAuth({
   database: pool,
   baseURL: APP,
@@ -40,7 +53,7 @@ const app = createApp({
   pool,
   appURL: APP,
   studioEmail: "studio@example.test",
-  uploads: true,
+  storage,
   limit: async (key, max) => (used[key] = (used[key] ?? 0) + 1) <= max,
   send: async (m) => {
     if (!mailWorks) throw new Error("down");
@@ -52,11 +65,13 @@ beforeAll(async () => {
   expect(await migrate(pool, auth)).toEqual([]); // safe to run again
 }, 30_000); // starting Postgres is slow on a busy computer
 beforeEach(async () => {
-  await lite.exec("truncate audit_log, sessions, accounts, verifications, users, clients cascade; update studio set rev = rev + 1, data = '{}'");
+  await lite.exec("truncate audit_log, sessions, accounts, verifications, users, clients, removals cascade; update studio set rev = rev + 1, data = '{}'");
   google = { email: "Owner@example.test", verified: true };
   sent = [];
   used = {};
   mailWorks = true;
+  storageWorks = true;
+  bucket.clear();
 });
 
 const call = (method: string, path: string, cookie = "", body?: unknown, headers = {}) =>
@@ -234,9 +249,16 @@ async function studioOf4() {
   return { own, org, des, pro, designer: await signIn("designer@example.test"), proofreader: await signIn("proofreader@example.test"), client: await signIn("orla@example.test") };
 }
 
+const PDF = "%PDF-1.7 pages";
+const upload = async (c: string, fileName: string, purpose: string, jobId?: string, bytes = PDF) => {
+  const up = await ok("POST", "/uploads", c, { fileName, mimeType: "application/pdf", sizeBytes: PDF.length, purpose, jobId });
+  bucket.set(up.urls[0].split("#")[0], bytes);
+  await ok("POST", `/uploads/${up.uploadId}/stored`, c, { multipart: up.multipart });
+  return up.uploadId as string;
+};
+
 test("a job goes from request to closed, and everything about it is saved", async () => {
   const { own, des, pro, designer, proofreader, client } = await studioOf4();
-  const upload = async (c: string, fileName: string, purpose: string, jobId?: string) => (await ok("POST", "/uploads", c, { fileName, mimeType: "application/pdf", sizeBytes: 1000, purpose, jobId })).uploadId as string;
 
   const { id, number } = Job.parse(await ok("POST", "/jobs", client, { ...REQUEST, uploadIds: [await upload(client, "copy.docx", "brief_asset")] }));
   expect(number).toBe("JOB-0001");
@@ -273,9 +295,63 @@ test("a job goes from request to closed, and everything about it is saved", asyn
   const events = ActivityEvent.array().parse((await ok("GET", `/jobs/${id}/activity`, client)).items);
   expect([events[0]!.text, events.at(-1)!.text]).toEqual(["closed the job", "submitted a new request"]); // newest first
   expect(JSON.stringify([seen, events, messages])).not.toMatch(/New designer|New proofreader|photos are late/);
+  expect(bucket.size).toBe(2); // and gone from storage too
+  expect(await count("removals")).toBe(0);
   expect(await count("stages")).toBe(8);
   expect((await ok("GET", "/reports?weeks=12", own)).total ?? 1).toBeTruthy();
   for (const t of ["activity", "stages", "due_changes"]) await expect(lite.exec(`delete from ${t}`), t).rejects.toThrow(/cannot be changed/);
+});
+
+test("a file counts only once all of it is in storage, and only its owner can use it", async () => {
+  const { own, des, pro, designer, client } = await studioOf4();
+  const open = (c: string, more = {}) => ok("POST", "/uploads", c, { fileName: "a.pdf", mimeType: "", sizeBytes: PDF.length, purpose: "brief_asset", ...more });
+  expect((await open(client, { sizeBytes: 2 * 1024 ** 3 })).urls).toHaveLength(128);
+  expect((await call("POST", "/api/v1/uploads", client, { fileName: "a", sizeBytes: 2 * 1024 ** 3 + 1, purpose: "brief_asset" })).status).toBe(413);
+  expect(await code(call("POST", "/api/v1/uploads", client, { fileName: "a", sizeBytes: 9, purpose: "proof" }))).toBe("forbidden");
+
+  const up = await open(client);
+  const key = up.urls[0].split("#")[0];
+  const request = () => call("POST", "/api/v1/jobs", client, { ...REQUEST, uploadIds: [up.uploadId] });
+  const say = (c: string) => call("POST", `/api/v1/uploads/${up.uploadId}/stored`, c, { multipart: up.multipart });
+  expect(await code(request())).toBe("not_stored");
+  expect(await code(say(client))).toBe("bad_file"); // nothing arrived
+  bucket.set(key, "short");
+  expect(await code(say(client))).toBe("bad_file");
+  expect(bucket.has(key)).toBe(false);
+  bucket.set(key, PDF);
+  expect(await code(say(own))).toBe("not_found");
+  expect((await say(client)).status).toBe(204);
+  expect((await say(client)).status).toBe(204); // saying it twice does no harm
+  const { id } = await (await request()).json() as { id: string };
+  expect(await count("uploads")).toBe(1);
+
+  await ok("PATCH", `/jobs/${id}`, own, { assigneeId: des, proofreaderId: pro, status: "in_design" });
+  await expect(upload(designer, "virus.pdf", "proof", id, "MZ not a pdf!!")).rejects.toThrow(/PDF, PNG or JPEG/);
+});
+
+test("downloads stay locked for clients until printing, and a failed delete is tried again", async () => {
+  const { own, des, pro, designer, proofreader, client } = await studioOf4();
+  const { id } = await ok("POST", "/jobs", client, REQUEST);
+  await ok("PATCH", `/jobs/${id}`, own, { assigneeId: des, proofreaderId: pro, status: "in_design" });
+  const proof = await ok("POST", `/jobs/${id}/proofs`, designer, { uploadId: await upload(designer, "v1.pdf", "proof", id) });
+  const get = (file: string, c: string) => call("GET", `/api/v1/files/${file}/download`, c);
+  expect(await code(get(proof.file.id, client))).toBe("not_found");
+  expect(((await (await get(proof.file.id, proofreader)).json()) as { url: string }).url).toMatch(/^https:\/\/storage\.example\.test\/files\/[\w-]+\?v1\.pdf$/);
+  await ok("POST", `/proofs/${proof.id}/check`, proofreader, { result: "pass" });
+  await ok("POST", `/proofs/${proof.id}/decision`, client, { decision: "approve" });
+  const final = await ok("POST", `/uploads/${await upload(designer, "final.pdf", "deliverable", id)}/complete`, designer, {});
+  expect(await code(get(final.id, client))).toBe("download_locked");
+  await ok("PATCH", `/jobs/${id}`, own, { status: "printing" });
+  expect((await get(final.id, client)).status).toBe(200);
+  expect(await code(get(final.id, ""))).toBe("unauthenticated");
+
+  await ok("PATCH", `/jobs/${id}`, own, { status: "delivered" });
+  storageWorks = false;
+  await ok("PATCH", `/jobs/${id}`, own, { status: "closed" });
+  expect([bucket.size, await count("removals")]).toEqual([2, 1]);
+  storageWorks = true;
+  await ok("POST", "/uploads", client, { fileName: "a", sizeBytes: 9, purpose: "brief_asset" });
+  expect([bucket.size, await count("removals")]).toEqual([1, 0]);
 });
 
 test("a refused change leaves nothing behind, and one client never sees another's jobs", async () => {

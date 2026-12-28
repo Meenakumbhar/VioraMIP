@@ -10,6 +10,7 @@ import type { Pool, PoolClient } from "pg";
 import type { Auth } from "./auth.ts";
 import { Refused } from "./http.ts";
 import { inviteMail, type Send } from "./mail.ts";
+import type { Storage } from "./storage.ts";
 
 type Sql = Pick<PoolClient, "query">;
 type Row = Record<string, unknown>;
@@ -65,8 +66,15 @@ const toUser = (u: Row & { timeZone: string | null }): DbUser =>
   ({ id: u.id, name: u.name, email: u.email, role: u.role, active: u.active, ...(u.invitedAt ? { invitedAt: iso(u.invitedAt as string) } : {}), ...(u.clientId ? { orgId: u.clientId } : {}), timeZone: u.timeZone ?? "America/New_York", notificationPrefs: { email: u.emailOn } }) as DbUser;
 const toOrg = ({ createdAt, archivedAt, ...o }: Row) => ({ ...o, createdAt: iso(createdAt as string), ...(archivedAt ? { archivedAt: iso(archivedAt as string) } : {}) }) as DbOrg;
 
-export function studio({ pool, auth, send, appURL, uploads }: { pool: Pool; auth: Auth; send: Send; appURL: string; uploads: boolean }) {
-  configure({ uploads });
+/** Storage wants at least 5 MB, and the same for every part but the last. Small enough to send again when the line drops. */
+const PART = 16 * 1024 ** 2;
+/** An upload and the file it becomes share the part after "_", so the file never moves. */
+const keyOf = (id: string) => `files/${id.slice(id.indexOf("_") + 1)}`;
+const keysOf = (db: Db) => new Set([...db.files, ...db.uploads].map((x) => keyOf(x.id)));
+const isProofType = (start: string) => /^(%PDF-|\x89PNG|\xff\xd8\xff)/.test(start);
+
+export function studio({ pool, auth, send, appURL, storage }: { pool: Pool; auth: Auth; send: Send; appURL: string; storage: Storage | undefined }) {
+  configure({ uploads: !!storage });
   const app = new Hono();
   /**
    * ponytail: every job is held in memory and read again only after a change. Good for a few thousand jobs on one server.
@@ -140,16 +148,52 @@ export function studio({ pool, auth, send, appURL, uploads }: { pool: Pool; auth
       const db = structuredClone(loaded); // the copy in memory is shared with everyone who is only reading
       const invited = new Map(db.users.map((u) => [u.id, u.invitedAt]));
       const [before, settings] = [rowsOf(db), json(db.settings)];
+      const keys = keysOf(db);
       const result = act(db);
       await save(sql, before, settings, db);
+      const left = keysOf(db);
+      const gone = [...keys].filter((k) => !left.has(k));
+      if (gone.length) await sql.query("insert into removals select unnest($1::text[]) on conflict do nothing", [gone]);
       await sql.query("commit");
-      return { db, result, invites: db.users.filter((u) => u.invitedAt && u.active && u.invitedAt !== invited.get(u.id)) };
+      return { db, result, gone: gone.length > 0, invites: db.users.filter((u) => u.invitedAt && u.active && u.invitedAt !== invited.get(u.id)) };
     } catch (e) {
       await sql.query("rollback");
       throw e;
     } finally {
       sql.release();
     }
+  }
+
+  /** Deletes from storage what the database no longer has. Whatever fails stays on the list for the next time. */
+  async function clean(storage: Storage) {
+    try {
+      const { rows } = await pool.query("select key from removals limit 100");
+      await Promise.all(
+        rows.map(async ({ key }) => {
+          await storage.remove(key);
+          await pool.query("delete from removals where key = $1", [key]);
+        }),
+      );
+    } catch (e) {
+      console.error("Deleting files failed:", e instanceof Error ? e.message : e);
+    }
+  }
+  /** The browser says every part was sent. Believe storage, not the browser. */
+  async function stored(storage: Storage, viewer: string, id: string, multipart: unknown) {
+    const mine = (db: Db) => {
+      const up = db.uploads.find((x) => x.id === id && x.byId === viewer);
+      if (!up) throw new HttpError(404, "not_found", "Upload not found.");
+      return up;
+    };
+    const up = mine(await load(pool, viewer, false));
+    if (!up.waiting) return;
+    const file = await storage.finish(keyOf(id), String(multipart));
+    const wrong = !file || file.size !== up.sizeBytes ? `${up.fileName} didn't arrive complete. Upload it again.` : up.purpose === "proof" && !isProofType(file.start) ? "A proof has to be a PDF, PNG or JPEG file." : undefined;
+    if (wrong) {
+      if (file) await storage.remove(keyOf(id));
+      throw new HttpError(422, "bad_file", wrong);
+    }
+    await change(viewer, false, (db) => void delete mine(db).waiting);
   }
 
   /** After saving, so a mail problem never loses the person. */
@@ -176,11 +220,30 @@ export function studio({ pool, auth, send, appURL, uploads }: { pool: Pool; auth
       if (method === "GET") {
         const tz = path === "/auth/session" && searchParams.get("tz");
         if (tz && isTimeZone(tz)) await pool.query(`update users set "timeZone" = $2 where id = $1 and "timeZone" is null`, [viewer, tz]);
-        return c.json(run(await load(pool, viewer, light), method, path + search, undefined) as object);
+        const found = run(await load(pool, viewer, light), method, path + search, undefined) as object;
+        const download = /^\/files\/([^/]+)\/download$/.exec(path)?.[1]; // the rules have just allowed it
+        if (!download) return c.json(found);
+        if (!storage) throw new HttpError(409, "uploads_off", "File storage isn't connected.");
+        return c.json({ ...found, url: await storage.link(keyOf(download), (found as { name: string }).name) });
       }
       // Postgres can't store these characters, and nobody types them
       const body = JSON.parse((await c.req.text()) || "{}", (_, v) => (typeof v === "string" ? v.replaceAll("\0", "").toWellFormed() : v));
-      const { db, result, invites } = await change(viewer, light, (db) => run(db, method, path + search, body));
+      const arrived = /^\/uploads\/([^/]+)\/stored$/.exec(path)?.[1];
+      if (storage && method === "POST" && arrived) {
+        await stored(storage, viewer, arrived, body?.multipart);
+        return c.body(null, 204);
+      }
+      const opens = method === "POST" && path === "/uploads";
+      const { db, result, invites, gone } = await change(viewer, light, (db) => {
+        const r = run(db, method, path + search, body);
+        if (opens) db.uploads.at(-1)!.waiting = true;
+        return r;
+      });
+      if (storage && (gone || opens)) await clean(storage);
+      if (storage && opens) {
+        const up = db.uploads.at(-1)!;
+        return c.json({ ...(result as object), partSize: PART, ...(await storage.begin(keyOf(up.id), Math.ceil(up.sizeBytes / PART))) });
+      }
       if (result === null || result === undefined) return c.body(null, 204);
       const sent = await Promise.all(invites.map((p) => invite(db, p)));
       return c.json({ ...(result as object), ...(sent.length ? { emailed: sent.every(Boolean) } : {}) });

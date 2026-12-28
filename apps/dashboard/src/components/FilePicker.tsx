@@ -1,13 +1,18 @@
 import { useMe } from "../api.ts";
 import { fmtLimit, fmtSize } from "../lib/format.ts";
 
+/** Shown in place of every upload box until file storage is connected (09, step B4). */
+export const NoUploads = () => <p className="rounded-md bg-offwhite p-4 text-small text-muted">Files can't be uploaded here yet. Share a link to a folder instead, such as Dropbox, Google Drive or WeTransfer.</p>;
+
 /** Choose files or drop them on the box: the browser's own file input covers it, so both work. */
 export function FilePicker({ files, onChange }: { files: File[]; onChange: (files: File[]) => void }) {
+  const me = useMe();
+  if (!me.uploads) return <NoUploads />;
   return (
     <div className="grid gap-5">
       <label className="relative grid place-items-center rounded-md border-2 border-dashed border-input-border bg-offwhite p-8 text-center text-small text-muted focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-blue hover:border-blue">
         <span className="font-semibold text-navy">Drop files here, or choose files</span>
-        <span className="mt-1">Content, images, logos and references · up to {fmtLimit(useMe().maxUploadMb)} per file</span>
+        <span className="mt-1">Content, images, logos and references · up to {fmtLimit(me.maxUploadMb)} per file</span>
         <input
           type="file"
           multiple

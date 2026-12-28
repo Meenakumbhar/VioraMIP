@@ -3,6 +3,7 @@ import { can, canClientDownload, SERVICE_LABEL, type FileRef, type Job, type Job
 import { useRef, useState, type FormEvent } from "react";
 import { useActivity, useCancelJob, useComments, useDesigners, useJob, useJobFiles, useMe, useMessages, usePatchJob, usePostMessage, useProofs, useTeam, useUploadFiles, useUploadProof } from "../api.ts";
 import { AssignFields, local } from "../components/AssignFields.tsx";
+import { NoUploads } from "../components/FilePicker.tsx";
 import { ActivityFeed } from "../components/Activity.tsx";
 import { ProofCheckActions, ProofDecision, ProofViewer, versionName } from "../components/ProofViewer.tsx";
 import { Button } from "../components/ui/Button.tsx";
@@ -361,6 +362,7 @@ const DESIGN_WORK: JobStatus[] = ["in_design", "changes_requested", "approved", 
 
 /** Designers send proofs and final files. `manage` adds starting the job, people, dates and stage changes. */
 function StaffActions({ j, manage }: { j: Job; manage: boolean }) {
+  const { uploads } = useMe();
   const patch = usePatchJob(j.id);
   const team = useTeam(manage);
   const proof = useUploadProof(j.id);
@@ -408,22 +410,26 @@ function StaffActions({ j, manage }: { j: Job; manage: boolean }) {
           <div className="grid gap-3 rounded-md bg-offwhite p-4">
             <p className="text-small font-semibold text-navy">Upload a proof</p>
             <p className="text-xs text-muted">{j.proofreader ? `${j.proofreader.name} checks it before the client sees it.` : "It is checked before the client sees it. No proofreader is set yet."}</p>
+            {uploads ? (
+            <>
             <TextField label="Note to client" value={proofNote} onChange={(e) => setProofNote(e.target.value)} placeholder="What changed in this version" />
             <input ref={proofInput} type="file" accept=".pdf,image/*" className="sr-only" onChange={(e) => e.target.files?.[0] && proof.mutate({ file: e.target.files[0], ...(proofNote ? { note: proofNote } : {}) }, { onSuccess: () => setProofNote("") })} />
             <Button size="sm" onClick={() => proofInput.current?.click()} loading={proof.isPending}>
               Choose file &amp; send for checking
             </Button>
             <FormError error={proof.error} />
+            </>
+            ) : <NoUploads />}
           </div>
         )}
 
         {["approved", "printing", "delivered"].includes(j.status) && (
           <div className="grid gap-3 rounded-md bg-offwhite p-4">
             <p className="text-small font-semibold text-navy">Final files</p>
-            <label className="inline-flex h-9 cursor-pointer items-center justify-center rounded-md border-[1.5px] border-input-border bg-white px-4 text-small font-semibold text-navy hover:border-navy">
+            {!uploads ? <NoUploads /> : <label className="inline-flex h-9 cursor-pointer items-center justify-center rounded-md border-[1.5px] border-input-border bg-white px-4 text-small font-semibold text-navy hover:border-navy">
               {deliver.isPending ? "Uploading…" : "Upload final files"}
               <input type="file" multiple className="sr-only" onChange={(e) => e.target.files?.length && deliver.mutate(Array.from(e.target.files))} />
-            </label>
+            </label>}
             {manage && j.status === "approved" && (
               <Button size="sm" variant="secondary" onClick={() => status("printing")} loading={patch.isPending}>
                 Mark as printing (unlocks client downloads)

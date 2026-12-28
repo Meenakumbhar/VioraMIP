@@ -1,5 +1,5 @@
 import { PGlite } from "@electric-sql/pglite";
-import { Directory, EnquiryAccepted, type NewClient } from "@viora/contracts";
+import { ActivityEvent, ClientRecord, EnquiryAccepted, Job, LogEntry, Me, Message, Organisation, TeamRecord, type NewClient } from "@viora/contracts";
 import type { Pool } from "pg";
 import { beforeAll, beforeEach, expect, test } from "vitest";
 import { createApp } from "./app.ts";
@@ -40,6 +40,7 @@ const app = createApp({
   pool,
   appURL: APP,
   studioEmail: "studio@example.test",
+  uploads: true,
   limit: async (key, max) => (used[key] = (used[key] ?? 0) + 1) <= max,
   send: async (m) => {
     if (!mailWorks) throw new Error("down");
@@ -51,7 +52,7 @@ beforeAll(async () => {
   expect(await migrate(pool, auth)).toEqual([]); // safe to run again
 }, 30_000); // starting Postgres is slow on a busy computer
 beforeEach(async () => {
-  await lite.exec("truncate audit_log, sessions, accounts, verifications, users, clients cascade");
+  await lite.exec("truncate audit_log, sessions, accounts, verifications, users, clients cascade; update studio set rev = rev + 1, data = '{}'");
   google = { email: "Owner@example.test", verified: true };
   sent = [];
   used = {};
@@ -68,7 +69,17 @@ const signIn = async (email: string) => {
   return res.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
 };
 const owner = () => signIn("owner@example.test");
-const directory = async (c: string) => Directory.parse(await (await call("GET", "/api/v1/directory", c)).json());
+/** A request that must work. Returns its answer. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const ok = async (method: string, path: string, cookie: string, body?: unknown): Promise<any> => {
+  const res = await call(method, `/api/v1${path}`, cookie, body);
+  expect(res.ok, `${method} ${path}: ${await res.clone().text()}`).toBe(true);
+  return res.status === 204 ? null : res.json();
+};
+const whoami = async (c: string) => Me.parse((await ok("GET", "/auth/session", c)).user);
+const team = async (c: string) => TeamRecord.array().parse((await ok("GET", "/team", c)).items);
+const clients = async (c: string) => ClientRecord.array().parse((await ok("GET", "/organisations", c)).items);
+const logOf = async (c: string) => LogEntry.array().parse((await ok("GET", "/log", c)).items);
 const code = async (res: Response | Promise<Response>) => {
   const d = (await (await res).json()) as { code?: string; error?: { code: string } };
   return d.error?.code ?? d.code;
@@ -82,18 +93,18 @@ test("health answers, uncached, and everything else needs a sign-in", async () =
   const res = await call("GET", "/api/v1/health");
   expect(res.status).toBe(200);
   expect(res.headers.get("cache-control")).toBe("no-store");
-  for (const [m, p] of [["GET", "/directory"], ["POST", "/team/invites"], ["PATCH", "/team/x"], ["POST", "/organisations"], ["PATCH", "/organisations/x"], ["POST", "/organisations/x/invites"], ["PATCH", "/organisations/x/contacts/y"]] as const)
+  for (const [m, p] of [["GET", "/jobs"], ["GET", "/auth/session"], ["POST", "/jobs"], ["POST", "/team/invites"], ["PATCH", "/team/x"], ["POST", "/organisations"], ["PATCH", "/organisations/x"], ["POST", "/organisations/x/invites"], ["PATCH", "/organisations/x/contacts/y"]] as const)
     expect((await call(m, `/api/v1${p}`, "", m === "GET" ? undefined : {})).status, p).toBe(401);
-  expect((await call("GET", "/api/v1/jobs")).status).toBe(404);
 });
 
 test("a listed owner gets in, stays the same person, and can sign out", async () => {
   await owner();
   const c = await owner();
-  const d = await directory(c);
-  expect(d.people).toMatchObject([{ id: d.me, email: "owner@example.test", role: "owner" }]);
+  const me = await whoami(c);
+  expect(await team(c)).toMatchObject([{ id: me.id, email: "owner@example.test", role: "owner" }]);
+  expect(await code(call("GET", "/api/v1/nothing", c))).toBe("not_found");
   expect((await call("POST", "/api/auth/sign-out", c, {})).status).toBe(200);
-  expect((await call("GET", "/api/v1/directory", c)).status).toBe(401);
+  expect((await call("GET", "/api/v1/auth/session", c)).status).toBe(401);
 });
 
 test("strangers and unverified emails are refused, and nothing about them is saved", async () => {
@@ -117,20 +128,19 @@ test("an invited team member gets an email, signs in with their role, and can't 
   const id = await inviteTeam(c, "designer");
   expect(sent).toMatchObject([{ to: "designer@example.test" }]);
   expect(sent[0]!.text).toContain(`${APP}/login`);
-  expect((await directory(c)).people.find((p) => p.id === id)?.invitedAt).toBeTruthy();
+  expect((await team(c)).find((p) => p.id === id)?.invitedAt).toBeTruthy();
   const d = await signIn("Designer@example.test");
   await call("POST", "/api/auth/update-user", d, { role: "owner" });
-  const seen = await directory(d);
-  expect(seen).toMatchObject({ me: id, people: [{ role: "designer" }], clients: [], log: [] });
-  expect(seen.people).toHaveLength(1); // not the rest of the team
-  expect(seen.people[0]!.invitedAt).toBeUndefined();
+  expect(await whoami(d)).toMatchObject({ id, role: "designer" });
+  expect((await team(c)).find((p) => p.id === id)?.invitedAt).toBeUndefined();
+  for (const path of ["/team", "/organisations", "/log", "/settings", "/reports"]) expect(await code(call("GET", `/api/v1${path}`, d)), path).toBe("forbidden");
   expect(await code(call("POST", "/api/v1/team/invites", d, { name: "X", email: "x@example.test", role: "designer" }))).toBe("forbidden");
   expect(await code(call("POST", "/api/v1/organisations", d, CLIENT))).toBe("forbidden");
 });
 
 test("only owners handle admins and owners, and the last owner stays", async () => {
   const c = await owner();
-  const { me } = await directory(c);
+  const { id: me } = await whoami(c);
   await inviteTeam(c, "admin");
   const other = await inviteTeam(c, "owner", "second@example.test");
   const a = await signIn("admin@example.test");
@@ -147,7 +157,7 @@ test("an email belongs to one person, and a person is kept when the email fails"
   mailWorks = false;
   const res = await call("POST", "/api/v1/team/invites", c, { name: "Des", email: "des@example.test", role: "designer" });
   const { id, emailed } = (await res.json()) as { id: string; emailed: boolean };
-  expect([res.status, emailed]).toEqual([201, false]);
+  expect([res.status, emailed]).toEqual([200, false]);
   expect(await code(call("POST", "/api/v1/team/invites", c, { name: "Des", email: "DES@example.test", role: "designer" }))).toBe("validation_failed");
   mailWorks = true;
   expect(await (await call("PATCH", `/api/v1/team/${id}`, c, { resendInvite: true })).json()).toMatchObject({ emailed: true });
@@ -159,7 +169,8 @@ test("someone deactivated is out at once, can't come back, and can be let back i
   const id = await inviteTeam(c, "designer");
   const d = await signIn("designer@example.test");
   await call("PATCH", `/api/v1/team/${id}`, c, { active: false });
-  expect((await call("GET", "/api/v1/directory", d)).status).toBe(401);
+  expect((await call("GET", "/api/v1/jobs", d)).status).toBe(401);
+  expect(await count("sessions")).toBe(1);
   expect(await code(google_())).toBe("access_removed");
   await call("PATCH", `/api/v1/team/${id}`, c, { active: true });
   await signIn("designer@example.test");
@@ -171,13 +182,12 @@ test("a client contact sees only their own client, without the studio's notes", 
   await addClient(c, { ...CLIENT, name: "Other", contact: { name: "Sam", email: "sam@example.test" } });
   expect(sent[0]!.text).toContain("Fernhill Books");
   const o = await signIn("orla@example.test");
-  const seen = await directory(o);
-  expect(seen.clients).toMatchObject([{ id, name: "Fernhill Books" }]);
-  expect(seen.people).toMatchObject([{ role: "client", orgId: id }]);
+  const seen = Organisation.parse(await ok("GET", "/organisation", o));
+  expect(seen).toMatchObject({ id, name: "Fernhill Books", contacts: [{ role: "client" }] });
   expect(JSON.stringify(seen)).not.toMatch(/secret|sam@|owner@/);
   expect(await code(call("POST", `/api/v1/organisations/${id}/invites`, o, { name: "X", email: "x@example.test" }))).toBe("forbidden");
   // A contact can't be turned into a team member
-  expect((await call("PATCH", `/api/v1/team/${seen.me}`, c, { role: "admin" })).status).toBe(404);
+  expect((await call("PATCH", `/api/v1/team/${seen.contacts[0]!.id}`, c, { role: "admin" })).status).toBe(404);
 });
 
 test("adding a client is all or nothing, and names are unique", async () => {
@@ -194,7 +204,7 @@ test("archiving a client locks out its contacts until it's restored", async () =
   const id = await addClient(c);
   const o = await signIn("orla@example.test");
   await call("PATCH", `/api/v1/organisations/${id}`, c, { archived: true });
-  expect((await call("GET", "/api/v1/directory", o)).status).toBe(401);
+  expect((await call("GET", "/api/v1/jobs", o)).status).toBe(401);
   expect(await code(google_())).toBe("access_removed");
   expect(await code(call("POST", `/api/v1/organisations/${id}/invites`, c, { name: "X", email: "x@example.test" }))).toBe("archived");
   await call("PATCH", `/api/v1/organisations/${id}`, c, { archived: false });
@@ -204,15 +214,107 @@ test("archiving a client locks out its contacts until it's restored", async () =
 test("every change is in the log, and the log can't be changed", async () => {
   const c = await owner();
   const id = await addClient(c);
-  const { people } = await directory(c);
+  const [{ contacts }] = (await clients(c)) as [ClientRecord];
   await call("PATCH", `/api/v1/organisations/${id}`, c, { country: "CA", agreement: { fileSpecs: "PDF" } });
-  await call("PATCH", `/api/v1/organisations/${id}/contacts/${people.find((p) => p.role === "client")!.id}`, c, { active: false });
+  await call("PATCH", `/api/v1/organisations/${id}/contacts/${contacts[0]!.id}`, c, { active: false });
   await inviteTeam(c, "designer");
-  const { log, clients } = await directory(c);
-  expect(clients[0]!.agreement).toMatchObject({ whiteLabelNotes: "secret", fileSpecs: "PDF" });
+  const log = await logOf(c);
+  expect((await clients(c))[0]!.agreement).toMatchObject({ whiteLabelNotes: "secret", fileSpecs: "PDF" });
   expect(log.map((l) => l.text).sort()).toEqual(["added the client", "changed the country from US to CA", "changed the file specifications", "invited New designer to the team as designer", "invited Orla", "removed access for Orla"]);
   await expect(lite.exec("delete from audit_log")).rejects.toThrow(/cannot be changed/);
   await expect(lite.exec("update audit_log set text = ''")).rejects.toThrow(/cannot be changed/);
+});
+
+const REQUEST = { title: "Spring catalog", brief: { description: "A 24 page catalog for the spring range.", cloudFolderUrl: "https://files.example.test/spring" }, priority: "standard", dueAt: new Date(Date.now() + 5 * 86_400_000).toISOString(), timeZone: "America/New_York" };
+/** An owner, a designer, a proofreader and a client contact, all signed in. */
+async function studioOf4() {
+  const own = await owner();
+  const org = await addClient(own);
+  const [des, pro] = [await inviteTeam(own, "designer"), await inviteTeam(own, "proofreader")];
+  return { own, org, des, pro, designer: await signIn("designer@example.test"), proofreader: await signIn("proofreader@example.test"), client: await signIn("orla@example.test") };
+}
+
+test("a job goes from request to closed, and everything about it is saved", async () => {
+  const { own, des, pro, designer, proofreader, client } = await studioOf4();
+  const upload = async (c: string, fileName: string, purpose: string, jobId?: string) => (await ok("POST", "/uploads", c, { fileName, mimeType: "application/pdf", sizeBytes: 1000, purpose, jobId })).uploadId as string;
+
+  const { id, number } = Job.parse(await ok("POST", "/jobs", client, { ...REQUEST, uploadIds: [await upload(client, "copy.docx", "brief_asset")] }));
+  expect(number).toBe("JOB-0001");
+  expect((await ok("GET", "/notifications", own)).items).toMatchObject([{ title: "New request — JOB-0001" }]);
+  expect(await code(call("GET", `/api/v1/jobs/${id}`, designer))).toBe("not_found"); // not theirs yet
+  expect(await code(call("PATCH", `/api/v1/jobs/${id}`, own, { status: "in_design" }))).toBe("validation_failed"); // nobody chosen
+  await ok("PATCH", `/jobs/${id}`, own, { assigneeId: des, proofreaderId: pro, status: "in_design" });
+
+  const later = new Date(Date.now() + 9 * 86_400_000).toISOString();
+  expect(await code(call("PATCH", `/api/v1/jobs/${id}`, own, { dueAt: later }))).toBe("validation_failed"); // no reason given
+  await ok("PATCH", `/jobs/${id}`, own, { dueAt: later, dueReason: "Client's photos are late" });
+  expect(await code(call("PATCH", `/api/v1/jobs/${id}`, client, { dueAt: later }))).toBe("forbidden");
+
+  // The client can't see a proof until it has been checked
+  const proof = await ok("POST", `/jobs/${id}/proofs`, designer, { uploadId: await upload(designer, "v1.pdf", "proof", id) });
+  expect((await ok("GET", `/jobs/${id}/proofs`, client)).items).toEqual([]);
+  expect(await code(call("POST", `/api/v1/proofs/${proof.id}/check`, designer, { result: "pass" }))).toBe("forbidden");
+  await ok("POST", `/proofs/${proof.id}/check`, proofreader, { result: "pass" });
+  expect((await ok("GET", `/jobs/${id}/proofs`, client)).items).toHaveLength(1);
+  await ok("POST", `/proofs/${proof.id}/comments`, client, { body: "Logo is too small", page: 1, x: 0.5, y: 0.5 });
+  await ok("POST", `/proofs/${proof.id}/decision`, client, { decision: "approve" });
+
+  Message.parse(await ok("POST", `/jobs/${id}/messages`, designer, { body: "Thank you!\0 Files \ud800 follow." }));
+  const messages = Message.array().parse((await ok("GET", `/jobs/${id}/messages`, client)).items);
+  expect(messages).toMatchObject([{ author: { name: "Viora studio" } }]);
+
+  expect(await code(call("PATCH", `/api/v1/jobs/${id}`, own, { status: "delivered" }))).toBe("no_deliverables");
+  await ok("POST", `/uploads/${await upload(designer, "final.pdf", "deliverable", id)}/complete`, designer, {});
+  for (const status of ["printing", "delivered", "closed"]) await ok("PATCH", `/jobs/${id}`, own, { status });
+
+  const seen = Job.parse(await ok("GET", `/jobs/${id}`, client));
+  expect(seen).toMatchObject({ status: "closed", dueAt: later, assignee: { name: "Viora studio" }, organisation: { name: "Fernhill Books" } });
+  expect((await ok("GET", `/jobs/${id}/files`, own)).items.map((f: { name: string }) => f.name)).toEqual(["copy.docx", "final.pdf"]); // the proof file is gone
+  const events = ActivityEvent.array().parse((await ok("GET", `/jobs/${id}/activity`, client)).items);
+  expect([events[0]!.text, events.at(-1)!.text]).toEqual(["closed the job", "submitted a new request"]); // newest first
+  expect(JSON.stringify([seen, events, messages])).not.toMatch(/New designer|New proofreader|photos are late/);
+  expect(await count("stages")).toBe(8);
+  expect((await ok("GET", "/reports?weeks=12", own)).total ?? 1).toBeTruthy();
+  for (const t of ["activity", "stages", "due_changes"]) await expect(lite.exec(`delete from ${t}`), t).rejects.toThrow(/cannot be changed/);
+});
+
+test("a refused change leaves nothing behind, and one client never sees another's jobs", async () => {
+  const { own, org, des, client } = await studioOf4();
+  await addClient(own, { ...CLIENT, name: "Other", contact: { name: "Sam", email: "sam@example.test" } });
+  const { id } = await ok("POST", "/jobs", client, REQUEST);
+  const saved = [await count("activity"), await count("notifications")];
+  // The designer is accepted, then the same person as proofreader isn't
+  expect(await code(call("PATCH", `/api/v1/jobs/${id}`, own, { assigneeId: des, proofreaderId: des }))).toBe("validation_failed");
+  expect((await ok("GET", `/jobs/${id}`, own)).assignee).toBeUndefined();
+  expect([await count("activity"), await count("notifications")]).toEqual(saved);
+
+  const sam = await signIn("sam@example.test");
+  expect((await ok("GET", "/jobs", sam)).items).toEqual([]);
+  for (const [m, path] of [["GET", ""], ["GET", "/files"], ["POST", "/messages"], ["POST", "/cancel"]] as const) expect(await code(call(m, `/api/v1/jobs/${id}${path}`, sam, m === "POST" ? { body: "hi" } : undefined)), path).toBe("not_found");
+  expect(await code(call("PATCH", `/api/v1/organisations/${org}`, own, { archived: true }))).toBe("open_jobs");
+  expect((await call("POST", "/api/v1/jobs", client, { ...REQUEST, title: "x".repeat(300_000) })).status).toBe(413);
+  const broken = await app.request(`${APP}/api/v1/jobs`, { method: "POST", headers: { Origin: APP, Cookie: client, "Content-Type": "application/json" }, body: "{" });
+  expect(broken.status).toBe(400);
+});
+
+test("each request gets its own number", async () => {
+  const { own, client } = await studioOf4();
+  for (let i = 0; i < 3; i++) await ok("POST", "/jobs", client, REQUEST);
+  expect((await ok("GET", "/jobs", own)).items.map((j: { number: string }) => j.number).sort()).toEqual(["JOB-0001", "JOB-0002", "JOB-0003"]);
+});
+
+test("a new name shows on their jobs, and the time zone comes from the browser once", async () => {
+  const { own, des, pro, designer, client } = await studioOf4();
+  const { id } = await ok("POST", "/jobs", client, REQUEST);
+  await ok("PATCH", `/jobs/${id}`, own, { assigneeId: des, proofreaderId: pro, status: "in_design" });
+  await ok("PATCH", "/me", designer, { name: "Dana Reed" });
+  expect((await ok("GET", `/jobs/${id}`, own)).assignee.name).toBe("Dana Reed");
+  expect(await code(call("PATCH", "/api/v1/me", designer, { timeZone: "Mars/Base" }))).toBe("validation_failed");
+  const zone = async (tz: string) => (await ok("GET", `/auth/session?tz=${tz}`, designer)).user.timeZone;
+  expect([await zone("Nope"), await zone("Asia/Kolkata"), await zone("Europe/London")]).toEqual(["America/New_York", "Asia/Kolkata", "Asia/Kolkata"]);
+  await ok("PATCH", "/settings", own, { askAfterMonths: 6 });
+  expect((await ok("GET", "/settings", own)).askAfterMonths).toBe(6);
+  expect((await logOf(own))[0]).toMatchObject({ kind: "settings" });
 });
 
 test("the quote form reaches the studio, and refuses spam, bad input and floods", async () => {

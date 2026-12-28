@@ -1,7 +1,7 @@
 /** Display helpers. Dates show in the signed-in user's own time zone (blueprint 07 §1). */
-export function fmtDate(iso: string, timeZone?: string, withTime = true) {
-  return new Intl.DateTimeFormat("en-US", { day: "numeric", month: "short", ...(withTime ? { hour: "numeric", minute: "2-digit" } : {}), ...(timeZone ? { timeZone } : {}) }).format(new Date(iso));
-}
+import { fmtDate } from "@viora/studio/format";
+
+export * from "@viora/studio/format";
 
 /** Whole calendar days from today to `iso`, as seen in `timeZone` (0 = today, negative = past). */
 export function dayDiff(iso: string, timeZone?: string, from: number = Date.now()) {
@@ -35,9 +35,6 @@ export function fmtSize(bytes: number) {
   }
   return `${n < 10 && i ? n.toFixed(1) : Math.round(n)} ${units[i]}`;
 }
-
-/** An upload limit in whole units. */
-export const fmtLimit = (mb: number) => (mb >= 1024 ? `${mb / 1024} GB` : `${mb} MB`);
 
 export const isOverdue = (dueAt: string, status: string) => Date.parse(dueAt) < Date.now() && ["submitted", "in_design", "internal_check", "proof_ready", "changes_requested", "approved", "printing"].includes(status);
 

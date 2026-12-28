@@ -312,7 +312,7 @@ flowchart TD
 | **B0** (code built, accounts in progress) | Accounts on free plans, regions, test setup, Google budget alert, dashboard domain | §9 answers | Empty test setup is reachable |
 | **B1** | Database tables, API base, backups | A1, A2, B0 | The existing contract tests run against the real API |
 | **B2** (Sign in with Google, real team and client invitations by email, and the activity log for them built 2026-12-27; by invitation only. The public quote form is emailed to the studio, with attempt limits, built 2026-12-28. Password login, reset and sign-in limits still to do) | Login, invites, password reset, attempt limits, email | B1 | A deactivated person is signed out at once |
-| **B3** | Jobs, checks, clients, team | B2 | The demo's rule tests pass on the real API |
+| **B3** (Built 2026-12-28: requests, assigning, stages, due dates, checks, approvals, messages, reports, settings and the log, on the same rules as the demo. Sending a proof or a final file waits for B4) | Jobs, checks, clients, team | B2 | The demo's rule tests pass on the real API |
 | **B4** | Uploads and downloads on R2 | B3 | A 2 GB file uploads, owners are asked about old final files, locked files can't be opened, and closing a job removes its proof files and page previews from R2 |
 | **B5** | PDF worker on Google Cloud Run: previews and virus scan | B4 | A 24-page tabloid PDF opens quickly in the viewer, and a failed PDF can be retried |
 | **B6** | Messages, notifications, emails | B3 | A new message shows within 10 seconds |

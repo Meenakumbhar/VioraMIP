@@ -11,7 +11,8 @@ import { Avatar, Panel } from "../components/ui/Panel.tsx";
 import { Empty, ErrorState, FormError, Loading, PageHeader } from "../components/ui/States.tsx";
 import { Tag, ViewButtons } from "../components/ui/Views.tsx";
 import { describeLoad, WorkBars, WorkLink } from "../components/WorkBars.tsx";
-import { inviteNote, sendsEmail } from "../lib/google.ts";
+import { inviteNote } from "../lib/google.ts";
+import { inDemo } from "../lib/http.ts";
 import { fmtDate, plural } from "../lib/format.ts";
 
 type TeamRole = TeamInvite["role"];
@@ -62,7 +63,7 @@ export default function Team() {
       <FormError error={patch.error} />
       {patch.isSuccess && (
         <p role="status" className="mb-4 text-small font-semibold text-success">
-          Invite sent again to {patch.data.name}.{!sendsEmail() && " (The demo doesn't send real emails.)"}
+          Invite sent again to {patch.data.name}.{inDemo() && " (The demo doesn't send real emails.)"}
         </p>
       )}
       <div className="grid items-start gap-5 lg:grid-cols-3">

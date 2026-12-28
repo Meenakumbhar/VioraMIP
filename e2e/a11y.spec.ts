@@ -138,21 +138,37 @@ test("sign in with Google: only where the API answers, refused, then let in, the
   let signedOut = false;
   await page.route("**/api/auth/ok", (r) => r.fulfill({ json: { ok: true } }));
   await page.route("**/api/auth/sign-out", (r) => ((signedOut = true), r.fulfill({ json: { success: true } })));
-  const person = (id: string, name: string, role: string, more = {}) => ({ id, name, email: `${id}@owner.test`, role, active: true, ...more });
-  const real = { me: "real1", people: [person("real1", "Rowan Test", "owner")], clients: [], log: [] };
-  await page.route("**/api/v1/directory", (r) => r.fulfill({ json: real }));
+  // A new studio: one owner, no jobs, and file storage not connected yet
+  const person = (id: string, name: string, role: string, more = {}) => ({ id, name, email: `${id}@owner.test`, role, active: true, load: { overdue: 0, soon: 0, later: 0, held: 0 }, designing: 0, proofreading: 0, ...more });
+  const team = [person("real1", "Rowan Test", "owner")];
+  let signedIn = false;
+  const answers: Record<string, () => object> = {
+    "/auth/session": () => ({ user: { ...person("real1", "Rowan Test", "owner"), timeZone: "America/New_York", notificationPrefs: { email: true }, maxUploadMb: 2048, uploads: false } }),
+    "/notifications": () => ({ items: [], nextCursor: null, unreadCount: 0 }),
+    "/jobs": () => ({ items: [], nextCursor: null }),
+    "/organisations": () => ({ items: [{ id: "org1", name: "Reed Press", type: "agency", country: "US", mainService: "publication_design", contacts: [], agreement: { engagementModel: "project" }, openJobs: 0, createdAt: new Date().toISOString(), overdue: 0, fewer: false, delivered: 0, onTime: 0 }], nextCursor: null }),
+    "/overview": () => ({ at: new Date().toISOString(), counts: { open: 0, attention: 0, onTrack: 0, onHold: 0 }, attention: [], workload: [], stages: [], schedule: [], clients: [], performance: { current: null, previous: null } }),
+    "/team": () => ({ items: team }),
+  };
+  await page.route("**/api/v1/**", (r) => {
+    const answer = answers[new URL(r.request().url()).pathname.slice("/api/v1".length)];
+    return signedIn && answer ? r.fulfill({ json: answer() }) : r.fulfill({ status: signedIn ? 404 : 401, json: { error: { code: "refused", message: "Refused." } } });
+  });
   await page.route("**/api/v1/team/invites", (r) => {
     const { name, role } = r.request().postDataJSON();
-    real.people.push(person("real2", name, role, { invitedAt: new Date().toISOString() }));
-    return r.fulfill({ status: 201, json: { id: "real2", emailed: false } });
+    team.push(person("real2", name, role, { invitedAt: new Date().toISOString() }));
+    return r.fulfill({ json: { ...team[1], emailed: false } });
   });
-  await page.route("**/api/auth/sign-in/social", (r) => r.fulfill({ json: { url: DASH + "/login?google=1", redirect: true } }));
+  await page.route("**/api/auth/sign-in/social", (r) => ((signedIn = true), r.fulfill({ json: { url: DASH + "/", redirect: true } })));
   await page.goto(DASH + "/login?error=not_invited");
   await expect(page.getByRole("alert")).toContainText("hasn't been invited");
   await scan(page, "/login with Google");
   await button.click();
   await page.waitForURL(DASH + "/");
-  await expect(page.getByText("still demo data")).toBeVisible();
+  await expect(page.getByRole("button", { name: /reset demo/i })).toHaveCount(0);
+  await scan(page, "a new studio with no jobs");
+  await page.goto(DASH + "/jobs/new");
+  await expect(page.getByText("Files can't be uploaded here yet")).toBeVisible();
 
   // An invite goes to the API, and the person is kept when their email fails
   await page.goto(DASH + "/team");

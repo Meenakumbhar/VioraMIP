@@ -11,7 +11,6 @@ import { Icon } from "../components/ui/Icon.tsx";
 import { Panel } from "../components/ui/Panel.tsx";
 import { ErrorState, FormError, Loading, PageHeader } from "../components/ui/States.tsx";
 import { fmtLimit } from "../lib/format.ts";
-import { MOCKING } from "../lib/http.ts";
 
 /** Rules the API enforces for everyone. They are listed so nobody looks for a switch. */
 const ALWAYS_ON = [
@@ -54,7 +53,7 @@ function Sections({ s }: { s: StudioSettings }) {
           </div>
           <p className="text-xs text-muted">
             When the time is up, owners are asked whether to keep or delete the final files and the files the client sent.
-            {MOCKING && " In this demo the choice is saved, but nobody is asked yet."}
+            {" The choice is saved, but nobody is asked yet."}
           </p>
         </Section>
       </div>

@@ -19,6 +19,8 @@ export const Me = UserSummary.extend({
   notificationPrefs: z.object({ email: z.boolean() }),
   /** The owner's setting, so upload boxes can say it. The API enforces it. */
   maxUploadMb: z.number().int(),
+  /** False until file storage is connected: the screens then say so instead of offering an upload. */
+  uploads: z.boolean(),
 });
 export type Me = z.infer<typeof Me>;
 
@@ -406,8 +408,7 @@ export type NewClient = z.infer<typeof NewClient>;
 /** PATCH /organisations/:id. Archiving is refused while the client has open jobs. An archived client can only be restored. */
 export const ClientPatch = ClientDetails.extend({ agreement: Agreement.partial(), archived: z.boolean() }).partial();
 export type ClientPatch = z.infer<typeof ClientPatch>;
-const ClientTerms = ClientDetails.extend({ agreement: Agreement });
-export type ClientDetailsAndTerms = z.infer<typeof ClientTerms>;
+type ClientDetailsAndTerms = z.infer<typeof ClientDetails> & { agreement: Agreement };
 /** How each change reads in the history. Long texts aren't repeated there. */
 const CLIENT_FIELDS: Record<string, { name: string; show?: (v: string) => string }> = {
   name: { name: "name", show: String },
@@ -455,16 +456,10 @@ export const TeamPatch = z.object({
 });
 export type TeamPatch = z.infer<typeof TeamPatch>;
 
-/** GET /directory: who is signed in, and the real people and clients they may know about. Only owners and admins get everyone. */
-export const Directory = z.object({
-  me: z.string(),
-  people: z.array(TeamMember.extend({ orgId: z.string().optional() })),
-  clients: z.array(ClientTerms.extend({ id: z.string(), createdAt: z.iso.datetime(), archivedAt: z.iso.datetime().optional() })),
-  log: z.array(z.object({ id: z.string(), at: z.iso.datetime(), byId: z.string(), text: z.string(), orgId: z.string().optional() })),
-});
-export type Directory = z.infer<typeof Directory>;
-
 export const ApiError = z.object({ error: z.object({ code: z.string(), message: z.string(), fields: z.record(z.string(), z.string()).optional() }) });
 export type ApiError = z.infer<typeof ApiError>;
+
+/** POST /uploads */
+export const NewUpload = z.object({ fileName: z.string().trim().min(1).max(255), mimeType: z.string().max(200).default(""), sizeBytes: z.number().int().nonnegative(), purpose: FileKind, jobId: z.string().optional() });
 
 export const Page = <T extends z.ZodType>(item: T) => z.object({ items: z.array(item), nextCursor: z.string().nullable() });

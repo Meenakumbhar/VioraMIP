@@ -4,8 +4,7 @@ import { can } from "@viora/contracts";
 import logo from "@viora/tokens/logo.webp";
 import { useEffect, useState, type FormEvent } from "react";
 import { logout, resetDemo, useClient, useJob, useJobs, useMe, useNotifications } from "../api.ts";
-import { MOCKING } from "../lib/http.ts";
-import { realMe } from "../lib/google.ts";
+import { inDemo } from "../lib/http.ts";
 import { OPEN_STATUSES } from "../lib/stages.ts";
 import { Icon, type IconName } from "./ui/Icon.tsx";
 import { Avatar } from "./ui/Panel.tsx";
@@ -137,15 +136,15 @@ export function Shell() {
             <span className="min-w-0 leading-tight">
               <span className="block truncate text-small font-semibold text-navy">{me.name}</span>
               <span className="block text-xs text-muted first-letter:uppercase">{me.role}
-                {MOCKING && " · demo data"}</span>
+                {inDemo() && " · demo data"}</span>
             </span>
           </summary>
           <div className="absolute inset-x-0 bottom-full mb-2 rounded-[10px] border border-rule bg-white p-1.5 text-small shadow-2">
-            {MOCKING && <p className="px-3 py-2 text-xs text-muted">Fictional clients and jobs. Nothing here is real.</p>}
+            {inDemo() && <p className="px-3 py-2 text-xs text-muted">Fictional clients and jobs. Nothing here is real.</p>}
             <Link to="/account" onClick={() => setOpen(false)} className={menuItem}>
               Account settings
             </Link>
-            {MOCKING && (
+            {inDemo() && (
               <>
                 <button type="button" onClick={() => resetDemo(qc)} className={menuItem}>
                   Reset demo data
@@ -187,9 +186,6 @@ export function Shell() {
             )}
           </div>
         </header>
-        {MOCKING && realMe() && (
-          <p className="border-b border-rule bg-blue-50 px-4 py-2 text-small lg:px-7">People and clients you add are real. The example.test people, their companies, and all jobs, files and messages are still demo data in this browser.</p>
-        )}
         {/* The job page runs edge to edge; everything else sits in a padded column. */}
         <main id="content" className={jobId ? "flex min-w-0 flex-1 flex-col" : "mx-auto w-full max-w-[90rem] flex-1 p-4 lg:p-7"}>
           <Outlet />

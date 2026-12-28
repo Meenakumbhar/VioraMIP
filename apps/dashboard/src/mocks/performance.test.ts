@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { dayDiff } from "../lib/format.ts";
-import { deliveryPerformance } from "./performance.ts";
+import { deliveryPerformance } from "@viora/studio";
 
 const now = Date.parse("2027-01-15T12:00:00Z");
 const ago = (days: number) => new Date(now - days * 86_400_000).toISOString();

@@ -4,98 +4,12 @@
  * Every email is @example.test — no real people or credentials.
  */
 import { pastJobs, type Trace } from "./history.ts";
-import { fmtDate } from "../lib/format.ts";
-import type { ActivityEvent, Agreement, FileRef, Job, JobStatus, Message, Notification, OrganisationType, Proof, ProofCheck, ProofComment, Role, ServiceCategory, StudioSettings, TeamMember } from "@viora/contracts";
+import type { ActivityEvent, JobStatus, ProofCheck, ProofComment, Role, ServiceCategory } from "@viora/contracts";
+import { DEFAULT_SETTINGS, id, keptAtClose, movedDue, summary, type Db, type DbAudit, type DbDueChange, type DbFile, type DbJob, type DbMessage, type DbNotification, type DbOrg, type DbProof, type DbStage, type DbUser } from "@viora/studio";
 
-export interface DbUser extends Omit<TeamMember, "invitedAt"> {
-  /** Set until they first sign in. */
-  invitedAt?: string;
-  orgId?: string;
-  timeZone: string;
-  notificationPrefs: { email: boolean };
-}
-export interface DbOrg {
-  id: string;
-  name: string;
-  type: OrganisationType;
-  mainService: ServiceCategory;
-  country: string;
-  agreement: Agreement;
-  createdAt: string;
-  archivedAt?: string;
-}
-export type DbJob = Omit<Job, "nextAction"> & { heldFrom?: Job["status"] };
-export type DbFile = FileRef & { jobId?: string };
-/** Says the old and new dates, with the times when only the time moved. */
-export const movedDue = (from: string, to: string, timeZone: string) => {
-  const sameDay = fmtDate(from, timeZone, false) === fmtDate(to, timeZone, false);
-  return `changed the due date from ${fmtDate(from, timeZone, sameDay)} to ${fmtDate(to, timeZone, sameDay)}`;
-};
-/** Closing a job deletes every proof version for good. Final files and what the client sent stay. */
-export const keptAtClose = (f: DbFile) => f.kind !== "proof";
-export type DbProof = Omit<Proof, "pages" | "file" | "attempt" | "check"> & { fileId: string; attempt: number; check: ProofCheck };
-export type DbMessage = Omit<Message, "attachments"> & { attachmentIds: string[] };
-export type DbNotification = Notification & { userId: string };
-export interface DbUpload {
-  id: string;
-  fileName: string;
-  mimeType: string;
-  sizeBytes: number;
-  purpose: FileRef["kind"];
-  jobId?: string;
-}
-
-/** Every stage change, with who and when. Append-only: reports are calculated from it and it can't be rebuilt later. */
-export interface DbStage {
-  jobId: string;
-  from: JobStatus | null;
-  to: JobStatus;
-  byId: string;
-  at: string;
-}
-/** Every moved deadline, so reports can show the original date too. */
-export interface DbDueChange {
-  jobId: string;
-  from: string;
-  to: string;
-  reason: string;
-  byId: string;
-  at: string;
-}
-/** Changes that aren't part of one job (clients, contacts, team). Append-only; job events live in `activity`. */
-export interface DbAudit {
-  id: string;
-  /** The client it is about, if any. */
-  orgId?: string;
-  at: string;
-  byId: string;
-  text: string;
-  /** About the studio settings. Without this or `orgId`, it is about the team. */
-  settings?: true;
-}
-
-export interface Db {
-  settings: StudioSettings;
-  users: DbUser[];
-  orgs: DbOrg[];
-  jobs: DbJob[];
-  files: DbFile[];
-  proofs: DbProof[];
-  comments: ProofComment[];
-  messages: DbMessage[];
-  activity: ActivityEvent[];
-  notifications: DbNotification[];
-  uploads: DbUpload[];
-  stages: DbStage[];
-  dueChanges: DbDueChange[];
-  audit: DbAudit[];
-  seq: number;
-}
+export type * from "@viora/studio";
 
 const KEY = "viora.demo.db.v11"; // bump when the shape changes, so old demo data re-seeds
-
-export const id = (prefix: string) => `${prefix}_${Math.random().toString(36).slice(2, 10)}`;
-export const summary = (u: DbUser) => ({ id: u.id, name: u.name, role: u.role });
 
 /** One in this many finished demo jobs had its deadline moved. */
 const MOVED_EVERY = 18;
@@ -399,8 +313,7 @@ function seed(): Db {
   ];
 
   const closed = new Set(jobs.filter((j) => j.status === "closed").map((j) => j.id));
-  const settings: StudioSettings = { engagementModel: "project", standardTurnaround: "3 business days", maxUploadMb: 2048, askAfterMonths: 12 };
-  return { settings, users, orgs, jobs, files: files.filter((f) => keptAtClose(f) || !closed.has(f.jobId!)), proofs, comments, messages, activity, notifications, uploads: [], stages, dueChanges, audit, seq: 146 };
+  return { settings: { ...DEFAULT_SETTINGS }, users, orgs, jobs, files: files.filter((f) => keptAtClose(f) || !closed.has(f.jobId!)), proofs, comments, messages, activity, notifications, uploads: [], stages, dueChanges, audit, seq: 146 };
 }
 
 export function loadDb(): Db {

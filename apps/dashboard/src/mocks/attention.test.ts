@@ -11,7 +11,7 @@ class MemStorage {
 }
 Object.assign(globalThis, { localStorage: new MemStorage(), sessionStorage: new MemStorage() });
 const { handle } = await import("./handlers.ts");
-const { openJobs, usualTimes } = await import("./attention.ts");
+const { openJobs, usualTimes } = await import("@viora/studio");
 
 const NOW = Date.parse("2027-01-15T12:00:00Z");
 const at = (h: number) => new Date(NOW + h * 3_600_000).toISOString();

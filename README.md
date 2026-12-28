@@ -7,7 +7,9 @@ Two apps, each on its own hostname:
 | `apps/site` | vioramemoriesinprints.com | Astro (static, zero JS by default) | yes |
 | `apps/dashboard` | dashboard.vioramemoriesinprints.com | React + Vite (mock data for now) | **no** |
 
-`apps/api` is the backend for the dashboard (Hono, hosted on Render). So far it handles **Sign in with Google** against the Neon database. Jobs, clients and files in the dashboard are still demo data.
+`apps/api` is the backend for the dashboard (Hono, hosted on Render). It handles **Sign in with Google**, clients, team, jobs, messages, reports and the activity log in the Neon database. File uploads (briefs, proofs, final files) come next.
+
+`packages/studio` holds the studio's rules: who may see and do what, how a job moves, what is logged. The API runs them on real data and the demo runs the same ones in the browser. All jobs are kept in the API's memory between changes, so after editing the database by hand, run `update studio set rev = rev + 1`.
 
 Shared code lives in `packages/` (`tokens` = design system CSS, `contracts` = zod schemas). The public site never imports dashboard code; lint and `pnpm check:isolation` enforce it. Full plan: [docs/blueprint](docs/blueprint).
 
@@ -24,7 +26,7 @@ pnpm --filter @viora/api migrate         # creates missing tables in Neon, never
 pnpm --filter @viora/api check:services  # checks the keys in .env
 ```
 
-**Dashboard demo:** runs on fictional demo data in the browser (no backend). Sign in with a demo persona on the login page; open a second browser tab as another persona to see both sides (data is shared between tabs, sign-in is per tab). "Reset demo data" in the sidebar restores the starting state. When the backend exists, build with `VITE_API_MOCKING=false` and the app calls `/api/v1` instead.
+**Dashboard demo:** the sample accounts on the login page run on fictional data in the browser (no backend). Anyone who signs in with Google sees only real data. Sign in with a demo persona on the login page; open a second browser tab as another persona to see both sides (data is shared between tabs, sign-in is per tab). "Reset demo data" in the sidebar restores the starting state. Build with `VITE_API_MOCKING=false` to leave the sample accounts out.
 
 **Public quote form:** posts to `/api/public/v1/enquiries` on the site's own address. The API emails it to `STUDIO_ENQUIRIES_EMAIL` and stores nothing. In dev, run `pnpm dev:api` too: a test inquiry sends a real email. If sending fails, the visitor is offered an email with their answers filled in.
 
@@ -78,4 +80,4 @@ Web Service, Node, region Ohio (same as the Neon database), root directory blank
 | Health Check Path | `/api/v1/health` |
 | Environment | `NODE_VERSION` = `24.22.3`, plus `DATABASE_URL`, `APP_URL` (the dashboard's address), `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `OWNER_EMAILS`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` (the standard one, not read-only), `STUDIO_ENQUIRIES_EMAIL` |
 
-`OWNER_EMAILS` is a comma-separated list. Those people become owners when they first sign in with Google; everyone else is refused unless they were invited. For someone signed in with Google, the team and clients are real (Neon) and invitations are emailed through Resend; jobs, files and messages are still demo data in the browser.
+`OWNER_EMAILS` is a comma-separated list. Those people become owners when they first sign in with Google; everyone else is refused unless they were invited. For someone signed in with Google everything is real (Neon), and invitations are emailed through Resend. Run `migrate` before deploying an API that needs new tables.

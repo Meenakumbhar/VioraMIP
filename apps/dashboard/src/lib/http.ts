@@ -1,11 +1,13 @@
 /**
  * The one place the dashboard talks to the API (blueprint 05 §3).
- * VITE_API_MOCKING !== "false" (the default, for the investor demo) → in-browser mock API, with realistic latency.
- * VITE_API_MOCKING=false → real fetch to same-origin /api/v1 with cookies + CSRF header; the mock code is then
- * never loaded (dynamic import behind a build-time constant, so it is dropped from the bundle).
+ * Someone who signed in uses the real API at same-origin /api/v1. A demo persona from the login page uses made-up data in
+ * this browser instead, for that tab only. VITE_API_MOCKING=false leaves the demo out of the build altogether.
  */
 export const MOCKING = import.meta.env.VITE_API_MOCKING !== "false";
 const BASE = "/api/v1";
+/** Which demo persona this tab is, if any. Per tab, so a client and a staff persona can sit side by side. */
+export const DEMO_SESSION = "viora.demo.session";
+export const inDemo = () => MOCKING && !!sessionStorage.getItem(DEMO_SESSION);
 
 export class ApiError extends Error {
   constructor(
@@ -18,15 +20,12 @@ export class ApiError extends Error {
   }
 }
 
-let csrfToken = "";
-export const setCsrfToken = (t: string) => (csrfToken = t);
-
-export async function http<T>(method: "GET" | "POST" | "PATCH", path: string, body?: unknown, dryRun = false): Promise<T> {
-  if (MOCKING) {
+export async function http<T>(method: "GET" | "POST" | "PATCH", path: string, body?: unknown): Promise<T> {
+  if (MOCKING && (inDemo() || path === "/auth/login")) {
     const { handle, HttpError } = await import("../mocks/handlers.ts");
     await new Promise((r) => setTimeout(r, 150 + Math.random() * 300));
     try {
-      return structuredClone(handle(method, path, body, dryRun)) as T;
+      return structuredClone(handle(method, path, body)) as T;
     } catch (e) {
       if (e instanceof HttpError) throw new ApiError(e.status, e.code, e.message, e.fields);
       throw e;
@@ -35,9 +34,10 @@ export async function http<T>(method: "GET" | "POST" | "PATCH", path: string, bo
   const res = await fetch(BASE + path, {
     method,
     credentials: "same-origin",
-    headers: { "Content-Type": "application/json", ...(method !== "GET" ? { "X-CSRF-Token": csrfToken } : {}) },
+    headers: { "Content-Type": "application/json" },
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-  });
+  }).catch(() => null);
+  if (!res) throw new ApiError(0, "offline", "The server isn't answering. Try again in a minute.");
   if (res.status === 204) return null as T;
   const data = await res.json().catch(() => null);
   if (!res.ok) throw new ApiError(res.status, data?.error?.code ?? "error", data?.error?.message ?? "Something went wrong.", data?.error?.fields);
@@ -47,13 +47,13 @@ export async function http<T>(method: "GET" | "POST" | "PATCH", path: string, bo
 /** Two-step upload contract (blueprint 07 §4.4): request a URL, PUT the bytes, mark complete. */
 export async function uploadFile(file: File, purpose: "brief_asset" | "proof" | "deliverable" | "attachment", jobId?: string) {
   const up = await http<{ uploadId: string; uploadUrl: string; headers: Record<string, string> }>("POST", "/uploads", { fileName: file.name, mimeType: file.type, sizeBytes: file.size, purpose, jobId });
-  if (!MOCKING) await fetch(up.uploadUrl, { method: "PUT", headers: up.headers, body: file });
+  if (!inDemo()) await fetch(up.uploadUrl, { method: "PUT", headers: up.headers, body: file });
   return up.uploadId;
 }
 
 /** Download a file. Demo: produces a small placeholder file with the right name. */
 export async function downloadFile(fileId: string) {
-  if (!MOCKING) {
+  if (!inDemo()) {
     location.assign(`${BASE}/files/${fileId}/download`);
     return;
   }

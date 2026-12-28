@@ -1,0 +1,17 @@
+{
+  "name": "@viora/studio",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The studio's rules: jobs, proofs, clients, team, reports. The API runs them on the database, the dashboard's demo runs them in the browser. Plan: docs/blueprint/09",
+  "exports": {
+    ".": "./src/index.ts",
+    "./format": "./src/format.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@viora/contracts": "workspace:*"
+  }
+}

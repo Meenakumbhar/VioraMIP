@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { EnquiryRequest, type EnquiryAccepted } from "@viora/contracts";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { body, Refused } from "./http.ts";
+import { body, Refused, visitor } from "./http.ts";
 import type { Limit } from "./limit.ts";
 import { enquiryMail, type Send } from "./mail.ts";
 
@@ -13,10 +13,8 @@ export function enquiries(send: Send, limit: Limit, studioEmail: string) {
   const app = new Hono();
   app.post("/enquiries", bodyLimit({ maxSize: 64 * 1024 }), async (c) => {
     const e = await body(c, EnquiryRequest);
-    // Vercel puts the visitor's address first. Someone calling the API directly can fake it, so there is a daily total too:
-    // it also keeps spam from using up the day's emails (100 on Resend's free plan), which invitations need.
-    const ip = c.req.header("x-forwarded-for")?.split(",")[0]!.trim() || "unknown";
-    if (!(await limit(`enquiry:${ip}`, 5, HOUR)) || !(await limit("enquiry:all", 50, 24 * HOUR))) throw new Refused(429, "rate_limited", "Too many inquiries. Please try again later, or email us.");
+    // The address can be faked, so there is a daily total too: it also keeps spam from using up the day's emails (100 on Resend's free plan), which invitations need.
+    if (!(await limit(`enquiry:${visitor(c)}`, 5, HOUR)) || !(await limit("enquiry:all", 50, 24 * HOUR))) throw new Refused(429, "rate_limited", "Too many inquiries. Please try again later, or email us.");
     try {
       await send(enquiryMail(e, studioEmail));
     } catch (err) {

@@ -4,6 +4,7 @@ import type { Pool } from "pg";
 import { beforeAll, beforeEach, expect, test } from "vitest";
 import { createApp } from "./app.ts";
 import { createAuth } from "./auth.ts";
+import type { Auth } from "./auth.ts";
 import type { Mail } from "./mail.ts";
 import { migrate } from "./schema.ts";
 import type { Storage } from "./storage.ts";
@@ -454,3 +455,114 @@ test("the quote form reaches the studio, and refuses spam, bad input and floods"
   mailWorks = false;
   expect(await code(post(good))).toBe("not_sent"); // the form then offers to send it by email
 });
+
+test("attack: the sign-in library's other routes are closed, and big requests are refused everywhere", async () => {
+  const c = await owner();
+  expect((await call("POST", "/api/auth/update-user", c, { name: "Renamed" })).status).toBe(404); // it would skip the activity log
+  expect((await whoami(c)).name).toBe("Test Person");
+  for (const p of ["list-sessions", "get-session", "list-accounts", "account-info"]) expect((await call("GET", `/api/auth/${p}`, c)).status, p).toBe(404);
+  for (const p of ["change-email", "delete-user", "link-social", "unlink-account", "get-access-token", "refresh-token", "sign-up/email", "sign-in/email", "request-password-reset"]) expect((await call("POST", `/api/auth/${p}`, c, {})).status, p).toBe(404);
+  const big = { provider: "google", x: "x".repeat(300_000) };
+  expect((await call("POST", "/api/auth/sign-in/social", "", big)).status).toBe(413);
+  expect((await call("POST", "/api/v1/jobs", c, big)).status).toBe(413);
+});
+
+test("attack: sign-in attempts are counted for each visitor, not for everybody together", async () => {
+  const seen: (string | null)[] = [];
+  const spy = { handler: async (r: Request) => (seen.push(r.headers.get("x-forwarded-for"), ((await r.json()) as { provider: string }).provider), new Response()) } as unknown as Auth;
+  const one = createApp({ auth: spy, pool, appURL: APP, studioEmail: "", storage, limit: async () => true, send: async () => {} });
+  await one.request(`${APP}/api/auth/sign-in/social`, { method: "POST", headers: { "Content-Type": "application/json", "X-Forwarded-For": "203.0.113.5, 10.0.0.1, 10.0.0.2" }, body: '{"provider":"google"}' });
+  expect(seen).toEqual(["203.0.113.5", "google"]);
+});
+
+test("attack: a client from another company can't reach anything by its id, and nor can a designer who isn't on the job", async () => {
+  const { own, org, des, pro, designer, proofreader, client } = await studioOf4();
+  const other = await addClient(own, { ...CLIENT, name: "Other", contact: { name: "Sam", email: "sam@example.test" } });
+  const sam = await signIn("sam@example.test");
+  await inviteTeam(own, "designer", "stray@example.test");
+  const stray = await signIn("stray@example.test");
+
+  const brief = await upload(client, "copy.docx", "brief_asset");
+  const waiting = await upload(client, "later.docx", "brief_asset");
+  const { id } = await ok("POST", "/jobs", client, { ...REQUEST, uploadIds: [brief] });
+  await ok("PATCH", `/jobs/${id}`, own, { assigneeId: des, proofreaderId: pro, status: "in_design" });
+  const proof = await ok("POST", `/jobs/${id}/proofs`, designer, { uploadId: await upload(designer, "v1.pdf", "proof", id) });
+  await ok("POST", `/proofs/${proof.id}/check`, proofreader, { result: "pass" });
+  const note = await ok("POST", `/proofs/${proof.id}/comments`, client, { body: "Bigger logo", page: 1, x: 0.5, y: 0.5 });
+  const file = `fil_${brief.slice(4)}`;
+
+  const before = await Promise.all(["jobs", "files", "proofs", "comments", "messages", "activity", "stages", "uploads"].map(count));
+  const tries: [string, string, object?][] = [
+    ["GET", `/jobs/${id}`], ["GET", `/jobs/${id}/files`], ["GET", `/jobs/${id}/proofs`], ["GET", `/jobs/${id}/messages`], ["GET", `/jobs/${id}/activity`], ["GET", `/jobs/${id}/designers`],
+    ["PATCH", `/jobs/${id}`, { status: "cancelled" }], ["POST", `/jobs/${id}/cancel`, {}], ["POST", `/jobs/${id}/messages`, { body: "hi" }], ["POST", `/jobs/${id}/proofs`, { uploadId: waiting }],
+    ["GET", `/proofs/${proof.id}`], ["GET", `/proofs/${proof.id}/comments`], ["POST", `/proofs/${proof.id}/comments`, { body: "hi", page: 1, x: 0, y: 0 }], ["POST", `/proofs/${proof.id}/decision`, { decision: "approve" }], ["POST", `/proofs/${proof.id}/check`, { result: "pass" }],
+    ["PATCH", `/proof-comments/${note.id}`, { resolved: true }], ["GET", `/files/${file}/download`], ["GET", `/files?org=${org}`],
+    ["POST", "/uploads", { fileName: "a.pdf", sizeBytes: 9, purpose: "brief_asset", jobId: id }], ["POST", `/uploads/${waiting}/complete`, {}], ["POST", `/uploads/${waiting}/stored`, { multipart: "m" }],
+    ["GET", `/organisations/${org}`], ["GET", `/organisations/${org}/history`], ["PATCH", `/organisations/${org}`, { name: "Mine" }], ["POST", `/organisations/${org}/invites`, { name: "Me", email: "me@example.test" }], ["PATCH", `/organisations/${org}/contacts/${des}`, { active: false }], ["POST", `/organisations/${other}/jobs`, REQUEST],
+    ["GET", "/team"], ["PATCH", `/team/${des}`, { role: "owner" }], ["GET", "/settings"], ["PATCH", "/settings", {}], ["GET", "/log"], ["GET", "/reports"],
+  ];
+  for (const [who, c] of [["sam", sam], ["stray", stray]] as const)
+    for (const [m, path, b] of tries) expect(["not_found", "forbidden"], `${who}: ${m} ${path}`).toContain(await code(call(m, `/api/v1${path}`, c, b)));
+  expect(await code(call("POST", "/api/v1/jobs", sam, { ...REQUEST, uploadIds: [waiting] }))).toBe("not_found"); // someone else's file
+  expect(await Promise.all(["jobs", "files", "proofs", "comments", "messages", "activity", "stages", "uploads"].map(count))).toEqual(before);
+
+  // Extra fields in a request change nothing about the person
+  await ok("PATCH", "/me", sam, { name: "Sam", role: "owner", orgId: org, clientId: org, email: "owner@example.test", active: true });
+  expect(await whoami(sam)).toMatchObject({ role: "client", email: "sam@example.test", organisation: { id: other } });
+  // Odd addresses and database tricks are only text
+  for (const path of ["/jobs/%E0%A4%A", "/jobs/..%2Fteam", "/jobs/'%20or%201=1--", "/files/__proto__/download", "/jobs?q=%25';drop%20table%20jobs;--"]) expect((await call("GET", `/api/v1${path}`, sam)).status, path).toBeLessThan(500);
+  await ok("POST", `/jobs/${id}/messages`, client, { body: "'); drop table jobs;-- <script>alert(1)</script>" });
+  expect(await count("jobs")).toBe(1);
+  // Links that run code are refused
+  for (const cloudFolderUrl of ["javascript:alert(1)", "data:text/html,x", "http://plain.example.test"]) expect((await call("POST", "/api/v1/jobs", client, { ...REQUEST, brief: { ...REQUEST.brief, cloudFolderUrl } })).status, cloudFolderUrl).toBe(422);
+  // A changed or made-up session is nobody
+  for (const c of [client.replace(/.{4};?$/, "AAAA"), "better-auth.session_token=made.up"]) expect((await call("GET", "/api/v1/jobs", c)).status).toBe(401);
+});
+
+test("attack: database commands and code typed into any field, search or address stay plain text", async () => {
+  const { own, org, des, client } = await studioOf4();
+  await addClient(own, { ...CLIENT, name: "Hidden Rival", contact: { name: "Sam", email: "sam@example.test" } });
+  await ok("POST", "/jobs", await signIn("sam@example.test"), { ...REQUEST, title: "Rival secret job" });
+  const { id } = await ok("POST", "/jobs", client, REQUEST);
+  const tables = ["users", "clients", "jobs", "sessions", "audit_log"];
+  const roles = async () => (await lite.query(`select email, role, active from users order by email`)).rows;
+  const before = [await roles(), await count("clients"), await count("jobs")];
+  const EVIL = ["' OR '1'='1", "'; drop table jobs; --", "' union select email, role from users --", "1; update users set role='owner' --", "$1", '"; select pg_sleep(5); --', "%' or 1=1 --", "\\'; --", "{{7*7}}${7*7}", "<img src=x onerror=alert(1)>", "../../etc/passwd", "\u0000\r\nSet-Cookie: a=b", "__proto__"];
+  const leaked = /Rival|sam@example|postgres|syntax error|pg_|stack|node_modules/i;
+  const safe = async (what: string, res: Response) => {
+    // What this person typed themself may come back to them
+    const text = EVIL.reduce((t, x) => t.replaceAll(JSON.stringify(x).slice(1, -1), "").replaceAll(JSON.stringify(x.trim()).slice(1, -1), ""), await res.text());
+    expect(res.status, `${what}: ${text}`).toBeLessThan(500);
+    expect(text, what).not.toMatch(leaked);
+    expect(res.headers.get("set-cookie") ?? "", what).not.toContain("a=b");
+  };
+  const api = (m: string, path: string, c: string, b?: unknown) => call(m, `/api/v1${path}`, c, b);
+  for (const x of EVIL) {
+    const q = encodeURIComponent(x);
+    // Addresses and searches, as a client
+    for (const path of [`/jobs?q=${q}`, `/jobs?status=${q}&view=${q}&assignee=${q}&org=${q}`, `/jobs/${q}`, `/jobs/${q}/files?kind=${q}`, `/proofs/${q}`, `/files/${q}/download`, `/files?org=${q}`, `/organisations/${q}`, `/auth/session?tz=${q}`, `/notifications?unread=${q}`]) await safe(path, await api("GET", path, client));
+    // The same as an owner, on the pages only owners have. They may see every client, so only errors count
+    for (const path of [`/log?q=${q}&org=${q}&kind=${q}&person=${q}&days=${q}`, `/reports?weeks=${q}&org=${q}&service=${q}`, `/organisations/${q}/history`]) expect((await api("GET", path, own)).status, path).toBeLessThan(500);
+    // Every kind of form
+    await safe("request", await api("POST", "/jobs", client, { ...REQUEST, title: `t ${x}`, brief: { description: `A long enough description ${x}`, format: x, quantity: x, brandGuidelines: x }, uploadIds: [] }));
+    await safe("request id", await api("POST", "/jobs", client, { ...REQUEST, timeZone: x, uploadIds: [x] }));
+    await safe("message", await api("POST", `/jobs/${id}/messages`, client, { body: x }));
+    await safe("name", await api("PATCH", "/me", client, { name: x, timeZone: x }));
+    await safe("upload", await api("POST", "/uploads", client, { fileName: x, mimeType: x, sizeBytes: 9, purpose: "brief_asset", jobId: id }));
+    expect((await api("PATCH", `/organisations/${org}`, own, { name: `Fern ${x}`, agreement: { engagementModel: "project", whiteLabelNotes: x } })).status).toBeLessThan(500);
+    expect((await api("PATCH", `/team/${des}`, own, { name: x })).status).toBeLessThan(500);
+    await safe("quote form", await call("POST", "/api/public/v1/enquiries", "", { name: `N ${x}`, email: `a${x}@example.test`, company: x, country: x, brief: x, consent: true }, { "X-Forwarded-For": x.replace(/[^\x20-\x7e]/g, "") }));
+  }
+  // Lists, objects and numbers where text belongs, and fields nobody offered
+  for (const odd of [{ $ne: null }, ["a", "b"], 7, true, null, { toString: "x" }, "x".repeat(6000)]) {
+    for (const [m, path, b] of [["POST", "/jobs", { ...REQUEST, title: odd, uploadIds: odd }], ["POST", `/jobs/${id}/messages`, { body: odd }], ["PATCH", "/me", { name: odd, timeZone: odd, notificationPrefs: odd }], ["POST", "/uploads", { fileName: odd, sizeBytes: odd, purpose: odd }], ["POST", "/notifications/read", { ids: odd }], ["POST", `/jobs/${id}/cancel`, { reason: odd }], ["PATCH", `/jobs/${id}`, odd]] as const) await safe(`${m} ${path} ${JSON.stringify(odd)?.slice(0, 30)}`, await api(m, path, client, b));
+  }
+  await safe("made-up columns", await api("PATCH", `/organisations/${org}`, own, { 'name" = \'x\' --': 1, id: "org_x", createdAt: "2000-01-01", __proto__: { role: "owner" } }));
+  expect(({} as { role?: string }).role).toBeUndefined();
+
+  // Every table is still there, and nobody gained or lost anything. Titles were kept exactly as typed
+  for (const t of tables) expect(await count(t), t).toBeGreaterThan(0);
+  expect((await roles())).toEqual(before[0]);
+  expect(await count("clients")).toBe(before[1]);
+  expect((await ok("GET", "/jobs", client)).items.map((j: { title: string }) => j.title)).toContain("t '; drop table jobs; --");
+}, 60_000);

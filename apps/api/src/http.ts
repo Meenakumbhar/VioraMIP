@@ -4,6 +4,12 @@ import { HTTPException } from "hono/http-exception";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { z } from "zod";
 
+/**
+ * The visitor's address. Vercel puts it first; the hosts after it add their own. Someone calling the API directly can fake it,
+ * so never use it to decide who may do something, only to slow down repeats.
+ */
+export const visitor = (c: Context) => c.req.header("x-forwarded-for")?.split(",")[0]!.trim() || "unknown";
+
 export class Refused extends HTTPException {
   constructor(status: ContentfulStatusCode, code: string, message: string, fields?: Record<string, string>) {
     super(status, { res: Response.json({ error: { code, message, ...(fields ? { fields } : {}) } }, { status }) });

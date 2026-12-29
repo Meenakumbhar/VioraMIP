@@ -6,7 +6,6 @@ import { randomUUID } from "node:crypto";
 import { canSignIn, configure, DEFAULT_SETTINGS, HttpError, isTimeZone, run, summary, type Db, type DbOrg, type DbUser } from "@viora/studio";
 import { StoredUpload } from "@viora/contracts";
 import { Hono } from "hono";
-import { bodyLimit } from "hono/body-limit";
 import type { Pool, PoolClient } from "pg";
 import type { Auth } from "./auth.ts";
 import { Refused } from "./http.ts";
@@ -234,7 +233,6 @@ export function studio({ pool, auth, send, appURL, storage }: { pool: Pool; auth
     }
   }
 
-  app.use(bodyLimit({ maxSize: 256 * 1024 }));
   app.all("*", async (c) => {
     const session = await auth.api.getSession({ headers: c.req.raw.headers });
     if (!session) throw new Refused(401, "unauthenticated", "Please sign in.");

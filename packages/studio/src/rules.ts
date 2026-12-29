@@ -558,7 +558,7 @@ on("POST", "/uploads", ({ db, body }) => {
   const u = me(db);
   if (!config.uploads) throw new HttpError(409, "uploads_off", "Files can't be uploaded yet. Add a link to a shared folder instead.");
   const max = db.settings.maxUploadMb;
-  if (!(Number(body.sizeBytes) <= max * 1024 ** 2)) throw new HttpError(413, "too_large", `Files can be up to ${fmtLimit(max)} each.`);
+  if (!(typeof body.sizeBytes === "number" && body.sizeBytes <= max * 1024 ** 2)) throw new HttpError(413, "too_large", `Files can be up to ${fmtLimit(max)} each.`);
   const { mimeType, pages, ...data } = parse(NewUpload, body);
   if (isRiskyFile(data.fileName)) throw new HttpError(422, "risky_file", riskyFileMessage(data.fileName));
   if (data.purpose === "proof" || data.purpose === "deliverable") need(u, "jobs.work");
